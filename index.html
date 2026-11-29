@@ -536,7 +536,10 @@ html.kbd-lock{scroll-behavior:auto!important}
 .enter::after{transform:scaleX(1);background:var(--ink);bottom:.5rem}
 .enter:hover::after{background:var(--bronze)}
 .back-fixed,.back{padding:.5rem .8rem;color:var(--ink)}
-.back-fixed{background:rgba(253,252,248,.72)!important}
+.back-fixed,.back{background:none!important;padding:.5rem .1rem}
+.back-fixed::after,.back::after{transform:scaleX(1);background:var(--ink);left:.1rem;right:.1rem}
+.back-fixed:hover::after,.back:hover::after{background:var(--bronze)}
+@media(min-width:1201px){.portal .abs{max-width:min(34rem,calc(100% - min(54rem,56vw) - 2rem))}}
 .ctl button{background:rgba(253,252,248,.7)!important;padding:.55rem .6rem;min-height:40px}
 .wup,.wdn,.cedit .mv,.cedit .up,.cedit .dn,.lib-up,.lib-dn,.works .wgo{color:var(--bronze);font-size:16px;min-width:44px}
 .works .wgo{font-size:20px;padding:.3rem .2rem}
@@ -908,13 +911,13 @@ function workInfoOf(s0){
 /* ==== 並べ替え・読後感・読書診断・My library ==== */
 let TSORT=null;   /* {key, dir}  dir: 1=多い順, -1=少ない順 */
 const SORTS=[['chars','字数','多い順','少ない順'],['chapters','章数','多い順','少ない順'],['dlgRatio','台詞比率','会話重視順','地の文重視順'],['person','人称','一人称順','三人称順']];
-const AX={h:{name:'色相',l:'内面',r:'社会',from:'#5f7fa3',to:'#c98a4b'},l:{name:'明度',l:'希望',r:'絶望',from:'#f7f1e1',to:'#24252c'},s:{name:'彩度',l:'現実',r:'幻想',from:'#8c8c8c',to:'#9b5fd0'},t:{name:'色調',l:'抑制',r:'激情',from:'#7d8a93',to:'#b3261e'}};
+const AX={h:{name:'色相',l:'内面',r:'社会',from:'#5f7fa3',to:'#c98a4b'},l:{name:'明度',l:'絶望',r:'希望',from:'#24252c',to:'#f7f1e1'},s:{name:'彩度',l:'現実',r:'幻想',from:'#8c8c8c',to:'#9b5fd0'},t:{name:'色調',l:'抑制',r:'激情',from:'#7d8a93',to:'#b3261e'}};
 const AXK=['h','l','s','t'];
 const DIAG_DEF=[
   {text:'物語の中で心が動くのは、人の内側で起きる出来事だ',axis:'h',yes:'l'},
   {text:'社会の仕組みや、人と人との関係の中で起きることに目が向く',axis:'h',yes:'r'},
-  {text:'結末が救いのない話でも、読後に光が残っていてほしい',axis:'l',yes:'l'},
-  {text:'重たい現実を、そのまま受け止めたい',axis:'l',yes:'r'},
+  {text:'結末が救いのない話でも、読後に光が残っていてほしい',axis:'l',yes:'r'},
+  {text:'重たい現実を、そのまま受け止めたい',axis:'l',yes:'l'},
   {text:'実際にあった出来事に近い話が好きだ',axis:'s',yes:'l'},
   {text:'現実から離れた、夢や幻のような話に惹かれる',axis:'s',yes:'r'},
   {text:'感情は抑えめに、淡々と描かれた話が好きだ',axis:'t',yes:'l'},
@@ -950,7 +953,7 @@ function wStats(s0){
   if(st&&st.chars>0&&['dlgRatio','pron1k','n','chars'].every(k=>typeof st[k]==='number'))return{...st,min:st.min||Math.max(1,Math.round(st.chars/500))};
   return workInfo(storyChapters(s0));
 }
-function colOf(id){const c=((OV.meta||{})[id]||{}).col||{};const o={};AXK.forEach(k=>{o[k]=typeof c[k]==='number'?c[k]:50});return o}
+function colOf(id){const mm=((OV.meta||{})[id]||{});const c=mm.col||{};const o={};AXK.forEach(k=>{o[k]=typeof c[k]==='number'?c[k]:50});if(mm.colv!==2&&typeof c.l==='number')o.l=100-c.l;return o}
 function barHTML(k,v,id){const a=AX[k];const ed=id?` data-cw="${id}" data-ax="${k}" data-v="${v}"`:'';
   return `<div class="gbar"><div class="gb-lab"><span>${a.l}</span><em>${a.name}${id?'　'+v:''}</em><span>${a.r}</span></div><div class="gb-track${id?' ed':''}"${ed} style="background:linear-gradient(90deg,${a.from},${a.to})"><i style="left:${v}%"></i></div></div>`}
 /* 作品ページ（タイトルと本文の間）に置くグラデーション。管理画面ではここで丸をドラッグして設定する */
@@ -969,7 +972,8 @@ function bindBarDrag(){
 }
 function diagQs(){const q=(OV.diag&&OV.diag.questions)||[];
   return DIAG_DEF.map((d,i)=>{const o=q[i]||{};const axis=(o.axis&&AX[o.axis])?o.axis:d.axis;
-    const yes=(o.yes==='l'||o.yes==='r')?o.yes:(axis===d.axis?d.yes:'l');   /* 旧データ（yes なし）は既定の向きを使う */
+    let yes=(o.yes==='l'||o.yes==='r')?o.yes:(axis===d.axis?d.yes:'l');
+    if(axis==='l'&&(o.yes==='l'||o.yes==='r')&&!(OV.diag&&OV.diag.v===2))yes=yes==='l'?'r':'l';   /* 旧データ：明度は 0=希望 だったので向きを反転 */   /* 旧データ（yes なし）は既定の向きを使う */
     return{text:o.text||d.text,axis,yes}})}
 function diagHTML(){
   const qs=diagQs();
@@ -1013,9 +1017,9 @@ function libHTML(){
   return tools+a.map(r=>{const i=all.indexOf(r);
     return `<figure class="lib-item"><blockquote>“${esc(r.text)}”</blockquote><figcaption>${esc(r.work)} ／ ${esc(r.chapter)} ／ ${fmtAt(r.at)}</figcaption><div class="lib-ops">${LIBF?'':`<button type="button" class="lib-up" data-lid="${esc(r.id)}" aria-label="ひとつ上へ"${i===0?' disabled':''}>↑</button><button type="button" class="lib-dn" data-lid="${esc(r.id)}" aria-label="ひとつ下へ"${i===all.length-1?' disabled':''}>↓</button>`}<button type="button" class="lib-del" data-lid="${esc(r.id)}">削除</button></div></figure>`}).join('')}
 function collectExtra(){
-  document.querySelectorAll('.gb-track[data-cw]').forEach(tr=>{const id=tr.dataset.cw;const m=OV.meta[id]||{};OV.meta[id]={...m,col:{...(m.col||{}),[tr.dataset.ax]:+tr.dataset.v}}});
+  document.querySelectorAll('.gb-track[data-cw]').forEach(tr=>{const id=tr.dataset.cw;const m=OV.meta[id]||{};OV.meta[id]={...m,colv:2,col:{...(m.col||{}),[tr.dataset.ax]:+tr.dataset.v}}});
   const qs=document.querySelectorAll('.dqt');
-  if(qs.length){const sels=document.querySelectorAll('.dqa');OV.diag={questions:[...qs].map((el,i)=>{const p=(sels[i]?sels[i].value:'').split(':');const axis=AX[p[0]]?p[0]:DIAG_DEF[i].axis;const yes=(p[1]==='l'||p[1]==='r')?p[1]:DIAG_DEF[i].yes;return{text:el.value.trim()||DIAG_DEF[i].text,axis,yes}})}}
+  if(qs.length){const sels=document.querySelectorAll('.dqa');OV.diag={v:2,questions:[...qs].map((el,i)=>{const p=(sels[i]?sels[i].value:'').split(':');const axis=AX[p[0]]?p[0]:DIAG_DEF[i].axis;const yes=(p[1]==='l'||p[1]==='r')?p[1]:DIAG_DEF[i].yes;return{text:el.value.trim()||DIAG_DEF[i].text,axis,yes}})}}
 }
 let pendingSel='',selBtn=null;
 function hideSel(){if(selBtn){selBtn.remove();selBtn=null}pendingSel=''}
