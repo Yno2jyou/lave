@@ -290,6 +290,10 @@ body.loading #loader{display:flex}
   .works .no{font-size:.9rem}
 }
 body.editing .works li{opacity:1}
+.chap .cmeta{font-family:'Inter','Noto Serif JP',sans-serif;font-size:11px;letter-spacing:.12em;color:var(--slate);margin:.5rem 0 1.8rem}
+.chap h2+.cmeta{margin-top:-1.2rem}
+@media(max-width:820px){.chap h2+.cmeta{margin-top:-.8rem}.chap .cmeta{margin-bottom:1.4rem}}
+.cp-m{margin-left:auto;font-family:'Inter','Noto Serif JP',sans-serif;font-size:11px;letter-spacing:.06em;color:var(--slate);white-space:nowrap}
 .chap-btn{position:fixed;right:14px;bottom:14px;z-index:70;background:var(--ink);color:var(--paper);border:0;padding:.7rem 1.1rem;font-size:12px;letter-spacing:.18em}
 .chap-panel{display:none;position:fixed;inset:0;z-index:95;background:rgba(10,8,6,.55);align-items:center;justify-content:center;padding:6vw}
 .chap-panel.open{display:flex}
@@ -365,9 +369,8 @@ html.kbd-lock{scroll-behavior:auto!important}
 .works li{position:relative}
 .works li>*:not(.wm-no){position:relative;z-index:1}
 .works .wm-no{position:absolute;z-index:0;right:.4rem;top:.6rem;font-family:'Playfair Display',serif;font-style:italic;font-size:clamp(5rem,11vw,9rem);line-height:1;color:rgba(139,94,60,.08);pointer-events:none;user-select:none}
-.works .wq{margin-top:1.5rem;max-width:30rem;padding-left:1rem;border-left:1px solid #d8c9b3;font-family:'Noto Serif JP',serif;font-weight:300;font-size:.85rem;line-height:2;color:#555}
 .works .wmeta{margin-top:1rem;font-family:'Inter','Noto Serif JP',sans-serif;font-size:11px;letter-spacing:.12em;color:var(--slate)}
-@media(min-width:821px){.works .wq{font-size:.98rem}.works .wmeta{font-size:12px}}
+@media(min-width:821px){.works .wmeta{font-size:12px}}
 @media(max-width:820px){.works .wm-no{font-size:4.5rem}}
 /* 二列は互いに独立して縦に積む（段差は列全体の下げ幅だけ。作品の下に余白が残らない） */
 .works{align-items:start}
@@ -413,8 +416,8 @@ const firebaseConfig={
   appId:"1:908000959840:web:21f7d4fe46be2574511205",
   measurementId:"G-KZTV8GZQR9"
 };
-let auth=null,db=null,TEXT_DOC=null;
-try{firebase.initializeApp(firebaseConfig);auth=firebase.auth();db=firebase.firestore();try{db.settings({experimentalAutoDetectLongPolling:true,merge:true})}catch(e){}TEXT_DOC=db.collection('site').doc('text')}catch(e){console.warn('Firebase unavailable',e)}
+let auth=null,db=null,TEXT_DOC=null,WCOL=null;
+try{firebase.initializeApp(firebaseConfig);auth=firebase.auth();db=firebase.firestore();try{db.settings({experimentalAutoDetectLongPolling:true,merge:true})}catch(e){}TEXT_DOC=db.collection('site').doc('text');WCOL=db.collection('works')}catch(e){console.warn('Firebase unavailable',e)}
 
 /* ===== 元サイトの閲覧・ステージ・ギャラリーの処理（そのまま使用） ===== */
 const G={
@@ -601,6 +604,15 @@ let fs=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('-
 document.documentElement.style.setProperty('--zf',fs/16);
 function sz(d){fs=Math.min(26,Math.max(9,fs+d));document.documentElement.style.setProperty('--fs',fs+'px');document.documentElement.style.setProperty('--zf',fs/16)}
 let RAW={},OV={stories:{},top:{},meta:{},added:[],order:[]},EDIT=false,STORY=null,root=null;
+/* ---- 本文の保存先：作品ごとに works/{作品ID}、サイト全体の設定は site/text ---- */
+const WOK=new Set();    /* 本文の取得を確認できた作品ID（未確認の作品を空で上書きしないため） */
+const WDOC=new Set();   /* works/{ID} に本文が保存されている作品ID */
+const WSIG={};          /* 取得時点の本文の署名（変更の有無の判定用） */
+const WNEW=new Set();   /* このセッションで新規作成した作品ID */
+const WDENY=new Set();  /* works/{ID} を読む権限がなかった作品ID（ルール未公開など） */
+let WLEG=new Set();     /* 旧形式（site/text 内）にだけ本文がある作品ID：次の保存で works/{ID} へ移す */
+let HBASE={};           /* 取得時点の公開状態（変更があった作品だけ works 側へ反映する） */
+const normChs=chs=>JSON.stringify((chs||[]).map((c,i)=>({t:c.title||'',p:(c.paragraphs||[]).map(x=>String(x).trim()).filter(Boolean),n:(c.n&&c.n!==ROMAN[i])?c.n:''})));
 const sid=()=>(location.hash.match(/^#(s[0-9a-z]+)$/i)||[])[1];
 function topD(){const e=OV.top.eyebrow;return{eyebrow:(e&&!/SYNAPTIC/.test(e))?e:'Y2 ARCHIVE — A COLLECTION',title:OV.top.title||'夭折した天使たちへ',en:OV.top.en||'To the Angels Gone Too Soon.',abstract:OV.top.abstract||'名前も顔も知らない誰かを思う、短編と長編の閲覧アーカイブ。'}}
 const metaOf=s0=>({...s0,...(OV.meta[s0.id]||{})});
@@ -647,8 +659,21 @@ function renderStory(id){
     if(m.summary)p.querySelector('.abs').textContent=m.summary;else if(RAW.abstract)p.querySelector('.abs').innerHTML=RAW.abstract;}
   prose=$('prose');cv=$('canvas');gr=$('grid');
   buildScenes();buildGallery();watchProse();
+  if(!EDIT&&!pic)addChapMeta();
   cur=-1;setScene(0);onScroll();
   if(EDIT){renum();bindChapterEdit();const ar=document.createElement('div');ar.className='addch-row';ar.style.cssText='text-align:center;padding:2rem 0';ar.innerHTML='<button type="button" id="addChBtn" style="border:1px dashed #8B5E3C;background:#fff;padding:.6rem 1.2rem;font-size:13px;letter-spacing:.15em">+ 章を追加</button>';$('prose').after(ar);$('addChBtn').onclick=addChapter;}
+}
+/* ---------- 各章の見出し下に、文字数と読了目安を表示（絵本は除く） ---------- */
+const chapMetaText=n=>`約${n.toLocaleString('ja-JP')}字 ／ 読了 約${Math.max(1,Math.round(n/500))}分`;
+function addChapMeta(){
+  document.querySelectorAll('#prose section.chap').forEach(sec=>{
+    let n=0;sec.querySelectorAll('p').forEach(p=>{if(!p.classList.contains('sep'))n+=p.textContent.replace(/\s/g,'').length});
+    if(!n)return;
+    sec.dataset.cc=n;
+    const d=document.createElement('div');d.className='cmeta';d.textContent=chapMetaText(n);
+    const anchor=sec.querySelector(':scope>h2')||sec.querySelector(':scope>.no');
+    if(anchor)anchor.after(d);else sec.appendChild(d);
+  });
 }
 /* ---------- 章一覧（作品ページ） ---------- */
 function openChapters(){
@@ -657,7 +682,7 @@ function openChapters(){
     const h=sec.querySelector('h2'),inp=sec.querySelector('input.ct');
     const p=(sec.querySelector('p')||{textContent:''}).textContent.trim();
     const title=((h?h.textContent:(inp?inp.value:''))||'').trim()||(p.slice(0,24)+(p.length>24?'…':''));
-    return `<li><button type="button" data-i="${i}"><span class="cp-no">${ROMAN[i]}</span><span class="cp-t">${esc(title)}</span></button></li>`;
+    return `<li><button type="button" data-i="${i}"><span class="cp-no">${ROMAN[i]}</span><span class="cp-t">${esc(title)}</span>${sec.dataset.cc?`<span class="cp-m">${chapMetaText(+sec.dataset.cc)}</span>`:''}</button></li>`;
   }).join('');
   $('cpList').querySelectorAll('button').forEach(b=>b.onclick=()=>{
     $('chapPanel').classList.remove('open');
@@ -675,20 +700,15 @@ function storyChapters(s0){
   return domChapters(oldG?oldChaptersHTML(RAW.chapters):DATA.orig.prose);
 }
 function workInfo(chs){
-  let chars=0;const firsts=[];
-  const bal=t=>t.split('「').length===t.split('」').length&&t.split('『').length===t.split('』').length;
-  chs.forEach(c=>{
-    const ps=(c.paragraphs||[]).map(x=>String(x||'')).filter(x=>x&&x!==SEP);
-    ps.forEach(p=>{chars+=p.replace(/\s/g,'').length});
-    if(!ps.length)return;
-    /* 章の冒頭一文（かぎ括弧が閉じるまでを一文として扱う） */
-    const ss=ps[0].match(/[^。！？]+[。！？]*[」』）)”’]*/g)||[];
-    let t='',i=0;
-    do{t+=(ss[i++]||'').trim()}while(i<ss.length&&!bal(t));
-    if(t.length>120)t=t.slice(0,120).replace(/[、，,\s]+$/,'')+'…';
-    if(t)firsts.push(t);
-  });
-  return{n:chs.length,chars,min:Math.max(1,Math.round(chars/500)),q:firsts.length?firsts[Math.floor(Math.random()*firsts.length)]:''};
+  let chars=0;
+  (chs||[]).forEach(c=>{(c.paragraphs||[]).forEach(x=>{const t=String(x||'');if(t&&t!==SEP)chars+=t.replace(/\s/g,'').length})});
+  return{n:(chs||[]).length,chars,min:Math.max(1,Math.round(chars/500))};
+}
+/* 一覧用の情報：本文を読み込んでいない作品は、保存済みの集計(stats)を使う */
+function workInfoOf(s0){
+  const ov=OV.stories[s0.id];
+  if(!(ov&&ov.chapters)){const st=(RAW.stats||{})[s0.id];if(st&&st.chars)return{n:st.n,chars:st.chars,min:Math.max(1,Math.round(st.chars/500))}}
+  return workInfo(storyChapters(s0));
 }
 function renderTop(){
   const t=topD();root=$('root');
@@ -699,9 +719,9 @@ function renderTop(){
     <button class="enter" type="button" id="enterBtn">ENTER THE ARCHIVE</button></div></header>
   <section class="constel" id="gallery"><div class="eyebrow">THE CONSTELLATION</div><h2>収録作品</h2><div class="works" id="works"></div></section>`;
   const vis=DATA.stories.filter(isVisible);
-  const lis=vis.map((s0,k)=>{const s=storyOf(s0);let info;try{info=workInfo(storyChapters(s0))}catch(e){info={n:0,chars:0,min:0,q:''}}const m=OV.meta[s0.id]||{};const A=EDIT?'div':'a';const H=EDIT?'':` href="#${s0.id}"`;
+  const lis=vis.map((s0,k)=>{const s=storyOf(s0);let info;try{info=workInfoOf(s0)}catch(e){info={n:0,chars:0,min:0}}const m=OV.meta[s0.id]||{};const A=EDIT?'div':'a';const H=EDIT?'':` href="#${s0.id}"`;
     const ctl=EDIT?`<div class="wctl"><button type="button" class="wup" data-id="${s0.id}" title="ひとつ上へ" aria-label="ひとつ上へ"${k===0?' disabled':''}>↑</button><button type="button" class="wdn" data-id="${s0.id}" title="ひとつ下へ" aria-label="ひとつ下へ"${k===vis.length-1?' disabled':''}>↓</button><select class="pubsel" data-id="${s0.id}"><option value="pub"${m.hidden?'':' selected'}>公開</option><option value="hid"${m.hidden?' selected':''}>非公開</option></select><button type="button" class="wdel" data-id="${s0.id}">作品を削除</button></div>`:'';
-    return `<li style="order:${k}" class="${k%2?'r':''}${m.hidden?' hid':''}" data-w-id="${s0.id}"><span class="wm-no" aria-hidden="true">${ROMAN[k]||''}</span><${A}${H}><span class="no">${k+1}</span><div><h3><span data-w="title">${esc(s.title)}</span></h3><div class="sub" data-w="en">${esc(s.en)}</div><p data-w="summary">${esc(s.summary)}</p><div class="tag" data-w="tag">${esc(s.tag)}</div>${info.q?`<div class="wq">${esc(info.q)}</div>`:''}${info.chars?`<div class="wmeta">全${info.n}章 ／ 約${info.chars.toLocaleString('ja-JP')}字 ／ 読了 約${info.min}分</div>`:''}</div></${A}>${ctl}${EDIT?`<button type="button" class="wgo" data-id="${s0.id}" title="閲覧画面で編集" aria-label="閲覧画面で編集">→</button>`:`<a class="wgo" href="#${s0.id}" aria-label="${esc(s.title)}を読む">→</a>`}</li>`});
+    return `<li style="order:${k}" class="${k%2?'r':''}${m.hidden?' hid':''}" data-w-id="${s0.id}"><span class="wm-no" aria-hidden="true">${ROMAN[k]||''}</span><${A}${H}><span class="no">${k+1}</span><div><h3><span data-w="title">${esc(s.title)}</span></h3><div class="sub" data-w="en">${esc(s.en)}</div><p data-w="summary">${esc(s.summary)}</p><div class="tag" data-w="tag">${esc(s.tag)}</div>${info.chars?`<div class="wmeta">全${info.n}章 ／ 約${info.chars.toLocaleString('ja-JP')}字 ／ 読了 約${info.min}分</div>`:''}</div></${A}>${ctl}${EDIT?`<button type="button" class="wgo" data-id="${s0.id}" title="閲覧画面で編集" aria-label="閲覧画面で編集">→</button>`:`<a class="wgo" href="#${s0.id}" aria-label="${esc(s.title)}を読む">→</a>`}</li>`});
   $('works').innerHTML='<ol class="wcol">'+lis.filter((_,i)=>i%2===0).join('')+'</ol><ol class="wcol wcol-b">'+lis.filter((_,i)=>i%2===1).join('')+'</ol>';
   if(EDIT)bindWorkControls();
   $('enterBtn').onclick=()=>$('gallery').scrollIntoView();
@@ -834,7 +854,7 @@ function addWork(){
   try{collect()}catch(e){}
   const id='s'+Date.now();
   const s={id,group:'新しい作品',title:'新しい作品',en:'New Work.',summary:'一言を入力してください。',tag:'',chapters:[{title:'',paragraphs:[]}]};
-  DATA.stories.push(s);OV.added=(OV.added||[]).concat([s]);
+  DATA.stories.push(s);OV.added=(OV.added||[]).concat([s]);WNEW.add(id);
   OV.meta[id]={hidden:true};
   location.hash='#'+id;  /* hashchange が作品ページを描画する */
 }
@@ -866,44 +886,58 @@ async function save(){
   $('est').textContent='保存中…';
   try{
     collect();
-    if(!TEXT_DOC)throw {code:'firebase-unavailable'};
-    RAW.stories=OV.stories;RAW.top=OV.top;RAW.meta=OV.meta;RAW.added=OV.added||[];RAW.order=OV.order||[];
-    /* Firestoreへ送る前の整形：挿絵(img)の混入と undefined を除き、不要な重複を省いてサイズを抑える */
-    const noImg=x=>JSON.parse(JSON.stringify(x,(k,v)=>k==='img'?undefined:v));
-    const payload=JSON.parse(JSON.stringify({...RAW,stories:noImg(OV.stories),added:noImg(OV.added||[])}));
-    const dels=[];   /* 保存データから削除する項目（Firestore上の古い重複を消す） */
-    /* (1) 作品本体に組み込み済みの本文と同じ内容の作品は、保存しない（表示は組み込み本文を使う） */
-    const norm=chs=>JSON.stringify((chs||[]).map((c,i)=>({t:c.title||'',p:(c.paragraphs||[]).map(x=>String(x).trim()).filter(Boolean),n:(c.n&&c.n!==ROMAN[i])?c.n:''})));
-    Object.keys(payload.stories||{}).forEach(id=>{
-      if(id==='s1')return;
-      const s0=DATA.stories.find(x=>x.id===id);const o=payload.stories[id];
-      if(s0&&s0.chapters&&o&&o.chapters&&norm(o.chapters)===norm(s0.chapters)){delete payload.stories[id];dels.push(['stories',id])}
-    });
-    /* (2) 旧形式の本文(chapters)は、新形式の本文(stories.s1)があれば不要 */
-    if(payload.chapters&&payload.stories&&payload.stories.s1){delete payload.chapters;dels.push(['chapters'])}
-    delete payload.storiesZ;
-    const bytes=x=>new Blob([JSON.stringify(x)]).size;
-    const plainStories=payload.stories||{};
-    /* (3) 本文が大きいときは圧縮して保存する（日本語は約半分以下になる） */
-    let zUsed=false;
-    if(bytes(payload)>700*1024&&typeof CompressionStream!=='undefined'){
-      try{payload.storiesZ=await gz(JSON.stringify(plainStories));delete payload.stories;zUsed=true}catch(e){console.warn('compress failed',e)}
-    }
-    const kb=Math.round(bytes(payload)/1024);
-    if(kb>1000){
-      const parts=Object.keys(payload).map(k=>[k,Math.round(bytes(payload[k])/1024)]).sort((a,b)=>b[1]-a[1]);
-      const st=Object.keys(plainStories).map(k=>['stories.'+k,Math.round(bytes(plainStories[k])/1024)]).sort((a,b)=>b[1]-a[1]);
-      console.error('payload too large',kb+'KB',parts,st);
-      try{alert('保存データが大きすぎます（'+kb+'KB / 上限1024KB）\n\n【内訳】\n'+parts.slice(0,6).map(x=>x[0]+': '+x[1]+'KB').join('\n')+(st.length?'\n\n【作品別（圧縮前）】\n'+st.slice(0,8).map(x=>x[0]+': '+x[1]+'KB').join('\n'):''))}catch(e){}
-      throw {code:'データが大きすぎます('+kb+'KB)'};
-    }
+    if(!TEXT_DOC||!WCOL)throw {code:'firebase-unavailable'};
+    const cid=STORY&&STORY.id;
+    if(cid&&!WOK.has(cid)&&!WNEW.has(cid))throw {code:WDENY.has(cid)?'works を読む権限がありません。Firestoreルールを公開してください':'本文を読み込めていません。再読み込みしてください'};
     const FV=firebase.firestore.FieldValue;
-    if(zUsed){payload.stories=FV.delete();dels.forEach(d=>{if(d.length===1)payload[d[0]]=FV.delete()})}
-    else{
-      if(RAW.storiesZ)payload.storiesZ=FV.delete();   /* 圧縮が不要になったら、圧縮版を消す */
-      dels.forEach(d=>{if(d.length===1)payload[d[0]]=FV.delete();else{payload[d[0]]=payload[d[0]]||{};payload[d[0]][d[1]]=FV.delete()}});
+    /* Firestoreへ送る前の整形：挿絵(img)の混入と undefined を除く */
+    const noImg=x=>JSON.parse(JSON.stringify(x,(k,v)=>k==='img'?undefined:v));
+    const bytes=x=>new Blob([JSON.stringify(x)]).size;
+    const meta=OV.meta||{};
+    const stats={...(RAW.stats||{})};
+    const batch=db.batch();
+    const wrote={};
+    /* (1) 本文：作品ごとに works/{作品ID} へ保存（変更した作品と、旧形式からの移行分だけ） */
+    for(const id of Object.keys(OV.stories||{})){
+      const o=OV.stories[id];if(!o||!Array.isArray(o.chapters))continue;
+      const legacy=WLEG.has(id)&&!WDOC.has(id);
+      if(!(WOK.has(id)||WNEW.has(id)||legacy))continue;   /* 取得を確認できていない作品は触らない */
+      const chs=noImg(o.chapters),sig=normChs(chs);
+      if(WDOC.has(id)){if(WSIG[id]===sig)continue}   /* 変更なし */
+      else{const s0=DATA.stories.find(x=>x.id===id);if(id!=='s1'&&s0&&s0.chapters&&normChs(s0.chapters)===sig)continue}   /* 組み込み本文と同じ：保存しない */
+      const info=workInfo(chs);
+      const doc={hidden:!!(meta[id]&&meta[id].hidden),n:info.n,chars:info.chars,updatedAt:FV.serverTimestamp()};
+      /* 1作品が大きいときは、その作品だけ圧縮して保存する（上限は作品ごとの1MB） */
+      if(bytes(chs)>700*1024&&typeof CompressionStream!=='undefined')doc.chaptersZ=await gz(JSON.stringify(chs));
+      else doc.chapters=chs;
+      const kb=Math.round(bytes(doc.chapters||doc.chaptersZ)/1024);
+      if(kb>1000){const s0=DATA.stories.find(x=>x.id===id);console.error('work too large',id,kb+'KB');throw {code:'「'+((s0&&s0.title)||id)+'」が大きすぎます('+kb+'KB / 上限1024KB)'}}
+      batch.set(WCOL.doc(id),doc);
+      wrote[id]=sig;stats[id]={n:info.n,chars:info.chars};
     }
-    await TEXT_DOC.set(payload,{merge:true});
+    /* (2) 公開状態を変えた作品は、works 側の hidden も更新（非公開の本文を公開側から読ませないため） */
+    DATA.stories.forEach(s=>{
+      if(wrote[s.id])return;
+      const h=!!(meta[s.id]&&meta[s.id].hidden);
+      if(h!==!!HBASE[s.id])batch.set(WCOL.doc(s.id),{hidden:h},{merge:true});
+    });
+    /* (3) サイト全体の設定（トップ文言・作品情報・掲載順・集計）は site/text */
+    const payload=JSON.parse(JSON.stringify({top:OV.top||{},meta:OV.meta||{},added:noImg(OV.added||[]),order:OV.order||[],stats}));
+    const pkb=Math.round(bytes(payload)/1024);
+    if(pkb>1000)throw {code:'site/text が大きすぎます('+pkb+'KB)'};
+    const legacyDel=!!(RAW.stories||RAW.storiesZ);
+    if(legacyDel){payload.stories=FV.delete();payload.storiesZ=FV.delete()}   /* 旧形式の本文は works/{ID} へ移したので消す */
+    const chDel=!!(RAW.chapters&&(wrote.s1||WDOC.has('s1')));
+    if(chDel)payload.chapters=FV.delete();   /* 旧形式(s1)の本文は、新形式があれば不要 */
+    batch.set(TEXT_DOC,payload,{merge:true});
+    await batch.commit();
+    /* 保存できたので、画面側の状態を更新 */
+    RAW.top=OV.top;RAW.meta=OV.meta;RAW.added=OV.added||[];RAW.order=OV.order||[];RAW.stats=stats;
+    if(legacyDel){delete RAW.stories;delete RAW.storiesZ;WLEG.clear()}
+    if(chDel)delete RAW.chapters;
+    Object.keys(wrote).forEach(id=>{WDOC.add(id);WSIG[id]=wrote[id];WOK.add(id);WLEG.delete(id)});
+    WNEW.forEach(id=>WOK.add(id));WNEW.clear();
+    DATA.stories.forEach(s=>{HBASE[s.id]=!!(meta[s.id]&&meta[s.id].hidden)});
     keepScrollY=window.scrollY;
     render();
     $('est').textContent='保存完了';
@@ -989,7 +1023,7 @@ addEventListener('hashchange',()=>{
   const r=$('root');
   r.classList.add('leave');
   /* 画面移動のたびに最新の保存データを取得（編集中は未保存の編集を守るため行わない） */
-  const fresh=EDIT?Promise.resolve():fetchLatest(4000).catch(()=>{});
+  const fresh=(EDIT?loadCur(4000):fetchLatest(4000)).catch(()=>{});
   const wait=ms=>new Promise(x=>setTimeout(x,ms));
   (async()=>{
     try{
@@ -1027,17 +1061,52 @@ async function ungz(b64){
 async function applySnap(sn){
   if(!sn||!sn.exists)return;
   RAW=sn.data()||{};
+  /* 旧形式：本文が site/text に入っている場合（次の保存で works/{ID} へ移る） */
   if(RAW.storiesZ&&!RAW.stories)RAW.stories=JSON.parse(await ungz(RAW.storiesZ));
   OV={stories:RAW.stories||{},top:RAW.top||{},meta:RAW.meta||{},added:RAW.added||[],order:RAW.order||[]};
+  WLEG=new Set(Object.keys(OV.stories));WOK.clear();WDOC.clear();WDENY.clear();
+  Object.keys(WSIG).forEach(k=>delete WSIG[k]);
+  HBASE={};Object.keys(OV.meta).forEach(k=>{if(OV.meta[k]&&OV.meta[k].hidden)HBASE[k]=true});
   OV.added.forEach(a=>{if(!DATA.stories.find(x=>x.id===a.id))DATA.stories.push(a)});
   applyOrder();
 }
+/* 作品の本文：works/{作品ID} を取得して OV.stories に反映する（開く作品だけ取得する） */
+async function loadWork(id,ms,fallback){
+  if(!WCOL||!id||WNEW.has(id))return;
+  if(EDIT&&WOK.has(id))return;   /* 編集中は、編集内容を守るため再取得しない */
+  const ref=WCOL.doc(id);let sn;
+  try{
+    try{sn=await withTimeout(ref.get({source:'server'}),ms)}
+    catch(e){
+      if(!fallback||e.code==='permission-denied')throw e;
+      try{sn=await withTimeout(ref.get({source:'cache'}),3000)}catch(e2){sn=await withTimeout(ref.get(),ms)}
+    }
+  }catch(e){
+    if(e&&e.code==='permission-denied'){WDENY.add(id);return}   /* ルール未公開など：旧形式・組み込み本文で表示を続ける */
+    throw e;
+  }
+  if(sn&&sn.exists){
+    const d=sn.data()||{};
+    let chs=Array.isArray(d.chapters)?d.chapters:null;
+    if(!chs&&d.chaptersZ)chs=JSON.parse(await ungz(d.chaptersZ));
+    if(chs){OV.stories[id]={chapters:chs};WDOC.add(id);WSIG[id]=normChs(chs);WLEG.delete(id)}
+  }
+  WOK.add(id);
+}
+/* いま開いている作品（URLの #ID）の本文を取得する */
+async function loadCur(ms,fallback){
+  const id=sid();
+  const s0=id&&DATA.stories.find(x=>x.id===id);
+  if(s0&&isVisible(s0))await loadWork(id,ms,fallback);
+}
 async function fetchLatest(ms,fallback){
   if(!TEXT_DOC)throw new Error('no-firebase');
-  try{await applySnap(await withTimeout(TEXT_DOC.get({source:'server'}),ms));return}
+  let ok=false;
+  try{await applySnap(await withTimeout(TEXT_DOC.get({source:'server'}),ms));ok=true}
   catch(e){if(!fallback)throw e}
-  try{await applySnap(await withTimeout(TEXT_DOC.get({source:'cache'}),3000));return}catch(e){}
-  await applySnap(await withTimeout(TEXT_DOC.get(),ms));
+  if(!ok){try{await applySnap(await withTimeout(TEXT_DOC.get({source:'cache'}),3000));ok=true}catch(e){}}
+  if(!ok)await applySnap(await withTimeout(TEXT_DOC.get(),ms));
+  await loadCur(ms,fallback);
 }
 let bootId=0;
 function boot(retry){
