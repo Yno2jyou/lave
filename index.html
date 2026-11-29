@@ -361,6 +361,12 @@ body.editing .portal::before,body.editing .portal>*,body.editing .portal .ghost{
 .adm-toc .cp-no{font-family:'Playfair Display',serif;font-style:italic;color:var(--bronze);min-width:2.6rem}
 .adm-toc .cp-t{font-size:14px;overflow-wrap:anywhere}
 html.kbd-lock{scroll-behavior:auto!important}
+/* 空行 → 中央寄せの区切り線 */
+.prose p.sep,.chap p.sep{display:block;width:5em;height:1px;padding:0;margin:2.6em auto;border:0;background:var(--bronze);text-indent:0;line-height:0;font-size:inherit}
+/* 収録作品の並べ替えボタン */
+.wup,.wdn{border:1px solid var(--bronze);background:#fff;color:var(--bronze);min-width:44px;min-height:44px;padding:.3rem .7rem;font-size:16px;line-height:1;cursor:pointer;transition:.25s}
+.wup:hover:not(:disabled),.wdn:hover:not(:disabled){background:var(--bronze);color:#fff}
+.wup:disabled,.wdn:disabled{opacity:.3;cursor:default}
 </style>
 </head>
 <body class="loading">
@@ -370,7 +376,7 @@ html.kbd-lock{scroll-behavior:auto!important}
 <div id="loader"><div class="spin"></div><p id="lerr"></p><button id="lretry" type="button" style="display:none">再読み込み</button></div>
 <footer><span>Y2 ARCHIVE</span><a href="#" id="admLink">ADMIN</a></footer>
 
-<div id="editor"><span class="st" id="est"></span><button class="primary" id="bSave">保存</button><button id="bAddCh" type="button">章を追加</button><button id="bWork">作品を追加</button><button id="bChap" type="button">Chapters</button><button id="bCopy">本文コピー</button><button id="bCancel">やめる</button><button id="bOut">ログアウト</button></div>
+<div id="editor"><span class="st" id="est"></span><button class="primary" id="bSave">保存</button><button id="bAddCh" type="button">章を追加</button><button id="bSep" type="button">区切り線</button><button id="bWork">作品を追加</button><button id="bChap" type="button">Chapters</button><button id="bCopy">本文コピー</button><button id="bCancel">やめる</button><button id="bOut">ログアウト</button></div>
 <div class="login" id="login" role="dialog" aria-label="管理者ログイン">
   <div class="lb"><button class="x" type="button" id="lx">CLOSE ✕</button><h4>Administrator</h4>
     <input id="lmail" type="email" placeholder="メールアドレス" autocomplete="username">
@@ -557,12 +563,13 @@ function buildGallery(){gr.innerHTML='';gi.forEach((n,k)=>{const s=S[n];const b=
 /* ===== 以降は新しい作品の処理 ===== */
 const S_BASE=S.map(x=>({...x}));
 const GK=Object.values(G);
+const SEP='\u2042';  /* 空行（区切り線）を表す段落。本文欄では空行として表示される */
 const ROMAN=['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV','XVI','XVII','XVIII','XIX','XX','XXI','XXII','XXIII','XXIV','XXV','XXVI','XXVII','XXVIII','XXIX','XXX','XXXI','XXXII','XXXIII','XXXIV','XXXV','XXXVI','XXXVII','XXXVIII','XXXIX','XL'];
 const $=id=>document.getElementById(id);
 let fs=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fs'))||16;
 document.documentElement.style.setProperty('--zf',fs/16);
 function sz(d){fs=Math.min(26,Math.max(9,fs+d));document.documentElement.style.setProperty('--fs',fs+'px');document.documentElement.style.setProperty('--zf',fs/16)}
-let RAW={},OV={stories:{},top:{},meta:{},added:[]},EDIT=false,STORY=null,root=null;
+let RAW={},OV={stories:{},top:{},meta:{},added:[],order:[]},EDIT=false,STORY=null,root=null;
 const sid=()=>(location.hash.match(/^#(s[0-9a-z]+)$/i)||[])[1];
 function topD(){const e=OV.top.eyebrow;return{eyebrow:(e&&!/SYNAPTIC/.test(e))?e:'Y2 ARCHIVE — A COLLECTION',title:OV.top.title||'夭折した天使たちへ',en:OV.top.en||'To the Angels Gone Too Soon.',abstract:OV.top.abstract||'名前も顔も知らない誰かを思う、短編と長編の閲覧アーカイブ。'}}
 const metaOf=s0=>({...s0,...(OV.meta[s0.id]||{})});
@@ -572,7 +579,7 @@ function domChapters(html){const t=document.createElement('template');t.innerHTM
   return [...t.content.querySelectorAll('section.chap')].map(sec=>({title:sec.querySelector('h2')?htmlToText(sec.querySelector('h2').innerHTML).trim():'',
     paragraphs:[...sec.querySelectorAll('p')].map(p=>htmlToText(p.innerHTML).trim()).filter(Boolean)}))}
 function oldChaptersHTML(chs){return chs.map((c,i)=>`<section class="chap"><div class="no">${ROMAN[i]}</div>${c.title?`<h2>${c.title}</h2>`:''}${(c.paragraphs||[]).map(p=>`<p class="${p.cls||''}">${p.html||''}</p>`).join('')}</section>`).join('')}
-function newChaptersHTML(chs){return chs.map((c,i)=>`<section class="chap"><div class="no">${ROMAN[i]}</div>${c.title?`<h2>${esc(c.title)}</h2>`:''}${c.paragraphs.map(p=>`<p class="${/^[「『（(]/.test(p)?'d':''}">${esc(p)}</p>`).join('')}</section>`).join('')}
+function newChaptersHTML(chs){return chs.map((c,i)=>`<section class="chap"><div class="no">${ROMAN[i]}</div>${c.title?`<h2>${esc(c.title)}</h2>`:''}${c.paragraphs.map(p=>p===SEP?'<p class="sep" role="separator"></p>':`<p class="${/^[「『（(]/.test(p)?'d':''}">${esc(p)}</p>`).join('')}</section>`).join('')}
 function genScenes(chs){return chs.map((c,i)=>{const p=c.paragraphs[0]||'';return{k:'Chapter '+(c.title||ROMAN[i]),t:c.title||ROMAN[i],c:p.slice(0,56)+(p.length>56?'…':''),g:c.img?`url(${c.img}) center/contain no-repeat #f1ebdd`:GK[i%GK.length],n:ROMAN[i],pic:!!c.img}})}
 /* ---------- 閲覧画面（作品） ---------- */
 function renderStory(id){
@@ -638,7 +645,7 @@ function renderTop(){
   <section class="constel" id="gallery"><div class="eyebrow">THE CONSTELLATION</div><h2>収録作品</h2><ol class="works" id="works"></ol></section>`;
   const vis=DATA.stories.filter(isVisible);
   $('works').innerHTML=vis.map((s0,k)=>{const s=storyOf(s0);const m=OV.meta[s0.id]||{};const A=EDIT?'div':'a';const H=EDIT?'':` href="#${s0.id}"`;
-    const ctl=EDIT?`<div class="wctl"><select class="pubsel" data-id="${s0.id}"><option value="pub"${m.hidden?'':' selected'}>公開</option><option value="hid"${m.hidden?' selected':''}>非公開</option></select><button type="button" class="wdel" data-id="${s0.id}">作品を削除</button></div>`:'';
+    const ctl=EDIT?`<div class="wctl"><button type="button" class="wup" data-id="${s0.id}" title="ひとつ上へ" aria-label="ひとつ上へ"${k===0?' disabled':''}>↑</button><button type="button" class="wdn" data-id="${s0.id}" title="ひとつ下へ" aria-label="ひとつ下へ"${k===vis.length-1?' disabled':''}>↓</button><select class="pubsel data-id="${s0.id}"><option value="pub"${m.hidden?'':' selected'}>公開</option><option value="hid"${m.hidden?' selected':''}>非公開</option></select><button type="button" class="wdel" data-id="${s0.id}">作品を削除</button></div>`:'';
     return `<li class="${k%2?'r':''}${m.hidden?' hid':''}" data-w-id="${s0.id}"><${A}${H}><span class="no">${k+1}</span><div><h3><span data-w="title">${esc(s.title)}</span></h3><div class="sub" data-w="en">${esc(s.en)}</div><p data-w="summary">${esc(s.summary)}</p><div class="tag" data-w="tag">${esc(s.tag)}</div></div></${A}>${ctl}${EDIT?`<button type="button" class="wgo" data-id="${s0.id}" title="閲覧画面で編集" aria-label="閲覧画面で編集">→</button>`:`<a class="wgo" href="#${s0.id}" aria-label="${esc(s.title)}を読む">→</a>`}</li>`}).join('');
   if(EDIT)bindWorkControls();
   $('enterBtn').onclick=()=>$('gallery').scrollIntoView();
@@ -653,7 +660,24 @@ function renderTop(){
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* 公開状態・削除（管理画面のみで操作） */
 const isVisible=s=>{const m=OV.meta[s.id]||{};return !m.deleted&&(EDIT||!m.hidden)};
+/* 掲載順：OV.order（作品IDの並び）に従って DATA.stories を並べ替える */
+function applyOrder(){const o=OV.order||[];const r=id=>{const i=o.indexOf(id);return i<0?1e9:i};
+  DATA.stories=DATA.stories.map((x,i)=>[x,i]).sort((a,b)=>(r(a[0].id)-r(b[0].id))||(a[1]-b[1])).map(x=>x[0])}
+function moveWork(id,d){
+  try{collect()}catch(e){}  /* 編集中の文言を保持 */
+  const ids=DATA.stories.map(x=>x.id);
+  const vis=DATA.stories.filter(isVisible).map(x=>x.id);
+  const k=vis.indexOf(id),t=k+d;
+  if(k<0||t<0||t>=vis.length)return;
+  const a=ids.indexOf(id),b=ids.indexOf(vis[t]);
+  [ids[a],ids[b]]=[ids[b],ids[a]];
+  OV.order=ids;applyOrder();
+  keepScrollY=window.scrollY;render();
+  $('est').textContent='掲載順を変更しました（保存で確定）';
+  requestAnimationFrame(()=>{const li=document.querySelector('.works li[data-w-id="'+id+'"]');if(li)li.scrollIntoView({block:'center'})});
+}
 function bindWorkControls(){
+  document.querySelectorAll('.wup,.wdn').forEach(b=>b.onclick=()=>moveWork(b.dataset.id,b.classList.contains('wup')?-1:1));
   document.querySelectorAll('.wgo').forEach(b=>b.onclick=()=>{
     try{collect()}catch(e){}  /* トップ画面で編集した文言を保持してから移動 */
     location.hash='#'+b.dataset.id;
@@ -711,16 +735,18 @@ function bindEdit(){
 /* 大きな章番号は章に付いて移動する（画面右の表示は位置順なので、操作の前後で同期） */
 function pullN(){const bigs=[...document.querySelectorAll('.canvas .big')];document.querySelectorAll('#prose section.chap').forEach((sec,k)=>{if(bigs[k])sec.dataset.n=bigs[k].textContent.trim().slice(0,2)})}
 function pushN(){const bigs=[...document.querySelectorAll('.canvas .big')];document.querySelectorAll('#prose section.chap').forEach((sec,k)=>{if(bigs[k])bigs[k].textContent=sec.dataset.n||''})}
+/* 本文欄 → 段落配列。空行は区切り線(SEP)にする（連続した空行は1つ、先頭・末尾の空行は無視） */
+function parseBody(v){const out=[];let gap=false;String(v||'').split(/\r?\n/).forEach(l=>{const t=l.trim();if(!t){gap=out.length>0;return}if(gap)out.push(SEP);gap=false;out.push(t)});return out}
 function chaptersNow(){
   pullN();
   return [...document.querySelectorAll('#prose section.chap')].map((sec,k)=>{
     const n=(sec.dataset.n||'').trim().slice(0,2);
     return{title:(sec.querySelector('input.ct')||{value:''}).value.trim(),
-      paragraphs:(sec.querySelector('textarea.cb')||{value:''}).value.split('\n').map(x=>x.trim()).filter(Boolean),...(n?{n}:{})};
+      paragraphs:parseBody((sec.querySelector('textarea.cb')||{value:''}).value),...(n?{n}:{})};
   });
 }
 /* 章の編集欄（操作ボタン・章タイトル・本文） */
-function chapEditHTML(c){return `<div class="cedit"><button type="button" class="up" title="ひとつ上へ">↑</button><button type="button" class="dn" title="ひとつ下へ">↓</button><button type="button" class="cdel">この章を削除</button></div><div class="no"></div><label class="lbl">章タイトル</label><input class="ef ct" placeholder="章タイトル（任意）" value="${esc(c.title||'')}"><label class="lbl">本文（1行＝1段落）</label><textarea class="ef cb">${esc((c.paragraphs||[]).join('\n'))}</textarea>`}
+function chapEditHTML(c){return `<div class="cedit"><button type="button" class="up" title="ひとつ上へ">↑</button><button type="button" class="dn" title="ひとつ下へ">↓</button><button type="button" class="cdel">この章を削除</button></div><div class="no"></div><label class="lbl">章タイトル</label><input class="ef ct" placeholder="章タイトル（任意）" value="${esc(c.title||'')}"><label class="lbl">本文（1行＝1段落／空行＝区切り線）</label><textarea class="ef cb">${esc((c.paragraphs||[]).map(p=>p===SEP?'':p).join('\n'))}</textarea>`}
 function renum(){document.querySelectorAll('#prose section.chap').forEach((sec,i)=>{sec.dataset.n=ROMAN[i];const el=sec.querySelector('.no');if(el)el.textContent=ROMAN[i]});pushN()}
 function bindChapterEdit(){
   const prose=$('prose');if(!prose)return;
@@ -785,7 +811,7 @@ async function save(){
   try{
     collect();
     if(!TEXT_DOC)throw {code:'firebase-unavailable'};
-    RAW.stories=OV.stories;RAW.top=OV.top;RAW.meta=OV.meta;RAW.added=OV.added||[];
+    RAW.stories=OV.stories;RAW.top=OV.top;RAW.meta=OV.meta;RAW.added=OV.added||[];RAW.order=OV.order||[];
     await TEXT_DOC.set(RAW,{merge:true});
     keepScrollY=window.scrollY;
     render();
@@ -797,7 +823,7 @@ async function save(){
 /* 本文コピー：章タイトルと本文のみ。空行・文頭一字空けを保つ */
 function formatForCopy(chs){
   return chs.map(c=>{
-    const body=c.paragraphs.map(p=>{const ind=/^[「『（(]/.test(p)?'':'　';return p.split('\n').map((l,i)=>(i===0?ind:'')+l).join('\n')}).join('\n');
+    const body=c.paragraphs.map(p=>{if(p===SEP)return '';const ind=/^[「『（(]/.test(p)?'':'　';return p.split('\n').map((l,i)=>(i===0?ind:'')+l).join('\n')}).join('\n');
     return (c.title?c.title+'\n\n':'')+body;
   }).join('\n\n\n');
 }
@@ -883,7 +909,7 @@ function showLoadError(){
 }
 if(TEXT_DOC){
   TEXT_DOC.get().then(s=>{
-    if(s.exists){RAW=s.data()||{};OV={stories:RAW.stories||{},top:RAW.top||{},meta:RAW.meta||{},added:RAW.added||[]};(OV.added).forEach(s=>{if(!DATA.stories.find(x=>x.id===s.id))DATA.stories.push(s)})}
+    if(s.exists){RAW=s.data()||{};OV={stories:RAW.stories||{},top:RAW.top||{},meta:RAW.meta||{},added:RAW.added||[],order:RAW.order||[]};(OV.added).forEach(s=>{if(!DATA.stories.find(x=>x.id===s.id))DATA.stories.push(s)});applyOrder()}
     start();
   }).catch(()=>showLoadError());
 }else showLoadError();
@@ -906,6 +932,26 @@ document.addEventListener('focusout',e=>{if(isFld(e.target)){lockT=setTimeout(()
 const keepPos=()=>{if(isMob()&&lockY!=null&&window.scrollY!==lockY)window.scrollTo(0,lockY)};
 addEventListener('scroll',keepPos,{passive:true});
 if(window.visualViewport){visualViewport.addEventListener('resize',()=>requestAnimationFrame(keepPos));visualViewport.addEventListener('scroll',()=>requestAnimationFrame(keepPos))}
+/* 区切り線ボタン：カーソルのある行の下に空行（＝区切り線）を挿入 */
+let lastTA=null,lastPos=0;
+document.addEventListener('selectionchange',()=>{const a=document.activeElement;if(a&&a.matches&&a.matches('textarea.cb')){lastTA=a;lastPos=a.selectionStart}});
+$('bSep').addEventListener('mousedown',e=>e.preventDefault());  /* 押してもカーソルを外さない */
+$('bSep').onclick=()=>{
+  const msg=m=>{$('est').textContent=m};
+  if(!EDIT||!document.getElementById('prose')){msg('作品の閲覧画面で使用してください');return}
+  const t=(lastTA&&document.body.contains(lastTA))?lastTA:null;
+  if(!t){msg('本文の挿入したい行をタップしてから押してください');return}
+  const v=t.value,pos=Math.min(lastPos,v.length);
+  const ls=v.lastIndexOf('\n',pos-1)+1;
+  let end=v.indexOf('\n',pos);if(end<0)end=v.length;
+  if(!v.slice(ls,end).trim()){msg('この行はすでに空行（区切り線）です');return}
+  if(!v.slice(end).trim()){msg('この下に本文がないため、区切り線は入りません');return}
+  const nx=v.indexOf('\n',end+1);
+  if(!v.slice(end+1,nx<0?v.length:nx).trim()){msg('この下にはすでに区切り線があります');return}
+  t.value=v.slice(0,end)+'\n'+v.slice(end);
+  const c=end+2;t.focus({preventScroll:true});t.setSelectionRange(c,c);lastPos=c;
+  fitTA(t);msg('区切り線を挿入しました（保存で確定）');
+};
 /* 保存バーのChaptersボタン：閲覧画面と同じ章一覧を開く */
 $('bChap').onclick=()=>{if(!document.getElementById('prose')){$('est').textContent='作品の閲覧画面で使用してください';return}openChapters()};
 </script>
