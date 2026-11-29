@@ -619,7 +619,7 @@ function renderStory(id){
   const base=storyOf(s0);
   const oldG=isG&&Array.isArray(RAW.chapters)&&RAW.chapters.length;
   const srcHTML=isG?(oldG?oldChaptersHTML(RAW.chapters):DATA.orig.prose):null;
-  const chs=(OV.stories[id]&&OV.stories[id].chapters)?OV.stories[id].chapters:(isG?domChapters(srcHTML):s0.chapters);
+  const chs=((OV.stories[id]&&OV.stories[id].chapters)?OV.stories[id].chapters:(isG?domChapters(srcHTML):s0.chapters)).map(c=>({...c}));  /* コピーして使う：挿絵(img)を保存データへ混ぜない */
   chs.forEach((c,i)=>{if(!c.img){const sc=(s0.chapters||[]);const o=sc.find(x=>x.img&&(x.paragraphs||[])[0]===(c.paragraphs||[])[0])||(sc.length===chs.length&&sc[i]&&sc[i].img?sc[i]:null);if(o)c.img=o.img}});
   STORY={...base,chapters:chs};const pic=chs.some(c=>c.img);
   const gen=genScenes(chs);
@@ -868,13 +868,18 @@ async function save(){
     collect();
     if(!TEXT_DOC)throw {code:'firebase-unavailable'};
     RAW.stories=OV.stories;RAW.top=OV.top;RAW.meta=OV.meta;RAW.added=OV.added||[];RAW.order=OV.order||[];
-    await TEXT_DOC.set(RAW,{merge:true});
+    /* Firestoreへ送る前の整形：挿絵(img)の混入と undefined を除き、サイズ超過を事前に検知 */
+    const noImg=x=>JSON.parse(JSON.stringify(x,(k,v)=>k==='img'?undefined:v));
+    const payload=JSON.parse(JSON.stringify({...RAW,stories:noImg(OV.stories),added:noImg(OV.added||[])}));
+    const kb=Math.round(new Blob([JSON.stringify(payload)]).size/1024);
+    if(kb>1000)throw {code:'データが大きすぎます('+kb+'KB / 上限1024KB)'};
+    await TEXT_DOC.set(payload,{merge:true});
     keepScrollY=window.scrollY;
     render();
     $('est').textContent='保存完了';
     clearTimeout(saveT);
     saveT=setTimeout(()=>{if(EDIT&&$('est').textContent==='保存完了')$('est').textContent='編集モード — 文言・章タイトル・本文を編集できます'},3000);
-  }catch(e){$('est').textContent='保存できませんでした（'+(e.code||'通信エラー')+'）'}
+  }catch(e){console.error('save failed',e);$('est').textContent='保存できませんでした（'+(e.code||'通信エラー')+'）'}
 }
 /* 本文コピー：章タイトルと本文のみ。空行・文頭一字空けを保つ */
 function formatForCopy(chs){
