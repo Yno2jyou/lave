@@ -384,6 +384,46 @@ html.kbd-lock{scroll-behavior:auto!important}
 .wup,.wdn{border:1px solid var(--bronze);background:#fff;color:var(--bronze);min-width:44px;min-height:44px;padding:.3rem .7rem;font-size:16px;line-height:1;cursor:pointer;transition:.25s}
 .wup:hover:not(:disabled),.wdn:hover:not(:disabled){background:var(--bronze);color:#fff}
 .wup:disabled,.wdn:disabled{opacity:.3;cursor:default}
+
+/* ---- 並べ替え・読後感バー・読書診断・My library ---- */
+.sortbar{display:flex;flex-wrap:wrap;gap:.5rem;margin:1.2rem 0 2.4rem}
+.sbtn{border:1px solid var(--ink);background:#fff;color:var(--ink);padding:.45rem .8rem;font-size:12px;letter-spacing:.08em;min-height:36px;cursor:pointer}
+.sbtn.on{background:var(--ink);color:var(--paper)}
+.sbtn:disabled{opacity:.4}
+.pal{padding:6vh 6vw;border-top:1px solid #e3dccd}
+.pal h2,.dg h2,.mylib h2{font-family:'Playfair Display','Noto Serif JP',serif;font-weight:400;font-size:clamp(1.6rem,2.6vw,2.4rem);margin:.4rem 0 1rem}
+.ov-note{font-family:'Noto Serif JP',serif;font-weight:300;font-size:.85rem;line-height:1.9;color:#555;max-width:36rem;margin-bottom:2rem}
+.pal-row{display:grid;grid-template-columns:minmax(8rem,14rem) 1fr;gap:.6rem 1.4rem;padding:1.2rem 0;border-bottom:1px solid #efe8da}
+.pal-t{grid-column:1/-1;font-family:'Noto Serif JP',serif;font-size:1rem}
+.pal-row .gbar{grid-column:1/-1}
+.gbar{margin:.3rem 0 .6rem}
+.gb-lab{display:flex;justify-content:space-between;font-size:11px;letter-spacing:.06em;color:var(--slate);margin-bottom:.35rem}
+.gb-lab em{font-style:normal;color:var(--bronze)}
+.gb-track{position:relative;height:10px;border-radius:5px;border:1px solid #d8c9b3}
+.gb-track i{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#fff;border:2px solid var(--ink);box-sizing:border-box}
+.pal-edit{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:.4rem 1rem;font-size:12px}
+.pal-edit label{display:flex;align-items:center;gap:.5rem}
+.pal-edit input{flex:1}
+.dg{padding:6vh 6vw;border-top:1px solid #e3dccd}
+.dq{margin:0 0 1.6rem;max-width:40rem}
+.dq p{font-family:'Noto Serif JP',serif;font-weight:300;font-size:.95rem;line-height:1.9;margin:0 0 .4rem}
+.dqn{font-family:'Playfair Display',serif;font-style:italic;color:var(--bronze);margin-right:.6rem}
+.dq input[type=range]{width:100%}
+.dq-l{display:flex;justify-content:space-between;font-size:11px;letter-spacing:.06em;color:var(--slate)}
+.dqe{display:grid;grid-template-columns:2rem 1fr 14rem;gap:.5rem;align-items:center;margin-bottom:.6rem}
+.dqe span{font-family:'Playfair Display',serif;font-style:italic;color:var(--bronze)}
+.dqe select{padding:.5rem;font-size:12px}
+.dres-h{font-size:12px;letter-spacing:.12em;color:var(--bronze);margin:1.6rem 0 .6rem}
+.dres-list{padding-left:1.2rem;font-family:'Noto Serif JP',serif;line-height:2}
+.dres-list span{margin-left:1rem;font-size:12px;color:var(--slate)}
+.mylib{padding:6vh 6vw 12vh;border-top:1px solid #e3dccd}
+.lib-item{margin:0 0 2.2rem;max-width:44rem}
+.lib-item blockquote{margin:0;padding-left:1rem;border-left:1px solid #d8c9b3;font-family:'Noto Serif JP',serif;font-style:italic;font-weight:300;font-size:1rem;line-height:2;white-space:pre-line}
+.lib-item figcaption{margin-top:.5rem;font-family:'Inter','Noto Serif JP',sans-serif;font-size:11px;letter-spacing:.06em;color:var(--slate)}
+.lib-del{margin-top:.4rem;border:0;background:none;color:var(--slate);font-size:11px;text-decoration:underline;padding:.3rem 0;min-height:32px;cursor:pointer}
+.lib-empty{font-family:'Noto Serif JP',serif;font-weight:300;color:#777;font-size:.9rem}
+.lib-add{position:absolute;z-index:120;transform:translateX(-50%);background:var(--ink);color:var(--paper);border:0;padding:.55rem .9rem;font-size:12px;letter-spacing:.06em;min-height:36px;white-space:nowrap}
+.lib-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:.6rem 1.1rem;font-size:12px;letter-spacing:.06em;z-index:130}
 </style>
 </head>
 <body class="loading">
@@ -700,31 +740,144 @@ function storyChapters(s0){
   return domChapters(oldG?oldChaptersHTML(RAW.chapters):DATA.orig.prose);
 }
 function workInfo(chs){
-  let chars=0;
-  (chs||[]).forEach(c=>{(c.paragraphs||[]).forEach(x=>{const t=String(x||'');if(t&&t!==SEP)chars+=t.replace(/\s/g,'').length})});
-  return{n:(chs||[]).length,chars,min:Math.max(1,Math.round(chars/500))};
+  let chars=0,dlg=0,dlgN=0,dlgSum=0,narr=0,pron=0;
+  const PR=/僕|私|俺|わたし|あたし|ぼく|おれ|わたくし/g;
+  (chs||[]).forEach(c=>{(c.paragraphs||[]).forEach(x=>{
+    const t=String(x||'');if(!t||t===SEP)return;
+    chars+=t.replace(/\s/g,'').length;
+    (t.match(/「[^」]*」|『[^』]*』/g)||[]).forEach(d=>{const inner=d.slice(1,-1).replace(/\s/g,'');dlg+=inner.length;dlgN++;dlgSum+=inner.length});
+    const nar=t.replace(/「[^」]*」|『[^』]*』/g,'');
+    narr+=nar.replace(/\s/g,'').length;
+    pron+=(nar.match(PR)||[]).length;
+  })});
+  return{n:(chs||[]).length,chars,min:Math.max(1,Math.round(chars/500)),dlg,dlgRatio:chars?dlg/chars:0,dlgAvg:dlgN?dlgSum/dlgN:0,pron1k:narr?pron*1000/narr:0};
 }
+const pickStat=i=>({n:i.n,chars:i.chars,min:i.min,dlg:i.dlg,dlgRatio:i.dlgRatio,dlgAvg:i.dlgAvg,pron1k:i.pron1k});
 /* 一覧用の情報：本文を読み込んでいない作品は、保存済みの集計(stats)を使う */
 function workInfoOf(s0){
   const ov=OV.stories[s0.id];
   if(!(ov&&ov.chapters)){const st=(RAW.stats||{})[s0.id];if(st&&st.chars)return{n:st.n,chars:st.chars,min:Math.max(1,Math.round(st.chars/500))}}
   return workInfo(storyChapters(s0));
 }
+
+/* ==== 並べ替え・読後感・読書診断・My library ==== */
+let TSORT=null;   /* {key, dir}  dir: 1=多い順, -1=少ない順 */
+const SORTS=[['chars','字数'],['chapters','章数'],['dlgRatio','会話の割合'],['dlgLen','台詞の長さ'],['person','一人称らしさ']];
+const AX={h:{name:'色相',l:'内面',r:'社会',from:'#5f7fa3',to:'#c98a4b'},l:{name:'明度',l:'希望',r:'絶望',from:'#f7f1e1',to:'#24252c'},s:{name:'彩度',l:'現実',r:'幻想',from:'#8c8c8c',to:'#9b5fd0'},t:{name:'色調',l:'抑制',r:'激情',from:'#7d8a93',to:'#b3261e'}};
+const AXK=['h','l','s','t'];
+const DIAG_DEF=[
+  {text:'物語の中で心が動くのは、人の内側で起きる出来事だ',axis:'h'},
+  {text:'社会の仕組みや、人と人との関係の中で起きることに目が向く',axis:'h'},
+  {text:'結末が救いのない話でも、読後に光が残っていてほしい',axis:'l'},
+  {text:'重たい現実を、そのまま受け止めたい',axis:'l'},
+  {text:'実際にあった出来事に近い話が好きだ',axis:'s'},
+  {text:'現実から離れた、夢や幻のような話に惹かれる',axis:'s'},
+  {text:'感情は抑えめに、淡々と描かれた話が好きだ',axis:'t'},
+  {text:'感情がはっきり揺れ動く、激しい場面のある話が好きだ',axis:'t'},
+  {text:'自分の記憶や生い立ちをたどる話に共感しやすい',axis:'h'},
+  {text:'いまは、静かに過ごしたい気分だ',axis:'t'}
+];
+function sortedVis(vis){
+  if(!TSORT)return vis;
+  const val=s0=>{const st=wStats(s0);return({chars:st.chars,chapters:st.n,dlgRatio:st.dlgRatio,dlgLen:st.dlgAvg,person:st.pron1k})[TSORT.key]||0};
+  return vis.map((s0,i)=>[s0,i,val(s0)]).sort((a,b)=>((b[2]-a[2])*TSORT.dir)||(a[1]-b[1])).map(x=>x[0]);
+}
+function wStats(s0){
+  const ov=OV.stories[s0.id];
+  if(ov&&ov.chapters)return workInfo(ov.chapters);
+  const st=(RAW.stats||{})[s0.id];
+  if(st&&st.dlgRatio!==undefined)return{...st,min:st.min||Math.max(1,Math.round(st.chars/500))};
+  return workInfo(storyChapters(s0));
+}
+function colOf(id){const c=((OV.meta||{})[id]||{}).col||{};const o={};AXK.forEach(k=>{o[k]=typeof c[k]==='number'?c[k]:50});return o}
+function barHTML(k,v){const a=AX[k];return `<div class="gbar"><div class="gb-lab"><span>${a.l}</span><em>${a.name}</em><span>${a.r}</span></div><div class="gb-track" style="background:linear-gradient(90deg,${a.from},${a.to})"><i style="left:${v}%"></i></div></div>`}
+function ovRow(s0){const s=storyOf(s0);const c=colOf(s0.id);
+  return `<div class="pal-row"><div class="pal-t">${esc(s.title)}</div>${AXK.map(k=>barHTML(k,c[k])).join('')}${EDIT?`<div class="pal-edit">${AXK.map(k=>`<label>${AX[k].name} <input type="range" min="0" max="100" value="${c[k]}" data-cw="${s0.id}" data-ax="${k}"><span>${c[k]}</span></label>`).join('')}</div>`:''}</div>`}
+function diagQs(){const q=(OV.diag&&OV.diag.questions)||[];return DIAG_DEF.map((d,i)=>({text:(q[i]&&q[i].text)||d.text,axis:(q[i]&&AX[q[i].axis])?q[i].axis:d.axis}))}
+function diagHTML(){
+  const qs=diagQs();
+  if(EDIT)return `<div class="eyebrow">READING DIAGNOSIS</div><h2>読書診断の質問</h2><p class="ov-note">質問文と、その質問がどの軸に対応するかを変更できます。</p>`+
+    qs.map((q,i)=>`<div class="dqe"><span>${i+1}</span><input class="ef dqt" value="${esc(q.text)}"><select class="dqa">${AXK.map(k=>`<option value="${k}"${k===q.axis?' selected':''}>${AX[k].name}：${AX[k].l} ↔ ${AX[k].r}</option>`).join('')}</select></div>`).join('');
+  return `<div class="eyebrow">READING DIAGNOSIS</div><h2>読書診断</h2><p class="ov-note">いまの気分や読みたい感じに近い位置へ、各スライダーを動かしてください。</p>`+
+    qs.map((q,i)=>`<div class="dq"><p><span class="dqn">${i+1}</span>${esc(q.text)}</p><input type="range" min="0" max="100" value="50" data-dq="${i}" aria-label="${esc(q.text)}"><div class="dq-l"><span>${AX[q.axis].l}</span><span>${AX[q.axis].r}</span></div></div>`).join('')+
+    `<button type="button" class="sbtn" id="diagGo">診断する</button><div id="dres"></div>`;
+}
+function diagnose(){
+  const qs=diagQs();const sum={h:0,l:0,s:0,t:0},cnt={h:0,l:0,s:0,t:0};
+  qs.forEach((q,i)=>{const el=document.querySelector('input[data-dq="'+i+'"]');if(!el)return;sum[q.axis]+=+el.value;cnt[q.axis]++});
+  const u={};AXK.forEach(k=>u[k]=cnt[k]?Math.round(sum[k]/cnt[k]):50);
+  const ranked=DATA.stories.filter(isVisible).map(s0=>{const c=colOf(s0.id);const d=Math.sqrt(AXK.reduce((a,k)=>a+(u[k]-c[k])**2,0));return{s0,score:Math.round(100-d/200*100)}}).sort((a,b)=>b.score-a.score).slice(0,3);
+  $('dres').innerHTML=`<div class="dres-h">いまの読書の傾向</div><div>${AXK.map(k=>barHTML(k,u[k])).join('')}</div><div class="dres-h">いまのあなたに近い作品</div><ol class="dres-list">${ranked.map(r=>`<li><a href="#${r.s0.id}">${esc(storyOf(r.s0).title)}</a><span>一致 ${r.score}%</span></li>`).join('')}</ol>`;
+}
+/* My library：読者ごとに端末内(localStorage)へ保存 */
+const LIB_KEY='yosetsu-library';
+function libLoad(){try{const a=JSON.parse(localStorage.getItem(LIB_KEY)||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}}
+function libSave(a){try{localStorage.setItem(LIB_KEY,JSON.stringify(a))}catch(e){}}
+function fmtAt(iso){const d=new Date(iso);const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`}
+function libHTML(){const a=libLoad();if(!a.length)return `<p class="lib-empty">作品の本文を選択すると、ここに記録できます。</p>`;
+  return a.slice().reverse().map(r=>`<figure class="lib-item"><blockquote>“${esc(r.text)}”</blockquote><figcaption>${esc(r.work)} ／ ${esc(r.chapter)} ／ ${fmtAt(r.at)}</figcaption><button type="button" class="lib-del" data-lid="${esc(r.id)}">記録から削除</button></figure>`).join('')}
+function collectExtra(){
+  document.querySelectorAll('input[data-cw]').forEach(i=>{const id=i.dataset.cw;const m=OV.meta[id]||{};OV.meta[id]={...m,col:{...(m.col||{}),[i.dataset.ax]:+i.value}}});
+  const qs=document.querySelectorAll('.dqt');
+  if(qs.length){const sels=document.querySelectorAll('.dqa');OV.diag={questions:[...qs].map((el,i)=>({text:el.value.trim()||DIAG_DEF[i].text,axis:sels[i]?sels[i].value:DIAG_DEF[i].axis}))}}
+}
+let pendingSel='',selBtn=null;
+function hideSel(){if(selBtn){selBtn.remove();selBtn=null}pendingSel=''}
+function onSel(){
+  const prose=document.getElementById('prose');const sel=window.getSelection();
+  if(EDIT||!prose||!sel||sel.isCollapsed||sel.rangeCount===0){hideSel();return}
+  const text=sel.toString().replace(/[ \t]+\n/g,'\n').trim();
+  if(text.length<2||text.length>600||!prose.contains(sel.anchorNode)||!prose.contains(sel.focusNode)){hideSel();return}
+  pendingSel=text;
+  const rect=sel.getRangeAt(0).getBoundingClientRect();
+  if(!selBtn){selBtn=document.createElement('button');selBtn.type='button';selBtn.className='lib-add';selBtn.textContent='My libraryに記録';
+    selBtn.addEventListener('mousedown',e=>e.preventDefault());selBtn.onclick=saveSel;document.body.appendChild(selBtn)}
+  selBtn.style.top=(rect.top+scrollY-46)+'px';selBtn.style.left=(rect.left+rect.width/2+scrollX)+'px';
+}
+function saveSel(){
+  const text=pendingSel;if(!text)return;
+  const sel=window.getSelection();let chapter='';
+  try{const a=sel.anchorNode;const el=a&&(a.nodeType===1?a:a.parentElement);const sec=el&&el.closest('section.chap');
+    if(sec){const h=sec.querySelector('h2');const no=sec.querySelector('.no');chapter=(h&&h.textContent.trim())||('Chapter '+(no?no.textContent.trim():''))}}catch(e){}
+  const tEl=document.querySelector('.portal em, .portal [data-s="title"]');
+  const work=((tEl&&tEl.textContent)||(STORY&&STORY.title)||'').trim();
+  const lib=libLoad();lib.push({id:Date.now().toString(36),text,work,chapter,at:new Date().toISOString()});libSave(lib);
+  hideSel();sel.removeAllRanges();libToast('My libraryに記録しました');
+}
+function libToast(m){const d=document.createElement('div');d.className='lib-toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),1800)}
+['mouseup','touchend'].forEach(ev=>document.addEventListener(ev,()=>setTimeout(onSel,80)));
+document.addEventListener('keyup',()=>setTimeout(onSel,0));
+addEventListener('scroll',()=>{if(selBtn)hideSel()},{passive:true});
 function renderTop(){
   const t=topD();root=$('root');
+  const all=DATA.stories.filter(isVisible);
+  const vis=sortedVis(all);
+  const lis=vis.map((s0,k)=>{const s=storyOf(s0);let info;try{info=wStats(s0)}catch(e){info={n:0,chars:0,min:0}}const m=OV.meta[s0.id]||{};const A=EDIT?'div':'a';const H=EDIT?'':` href="#${s0.id}"`;
+    const ctl=EDIT?`<div class="wctl"><button type="button" class="wup" data-id="${s0.id}" title="ひとつ上へ" aria-label="ひとつ上へ"${(k===0||TSORT)?' disabled':''}>↑</button><button type="button" class="wdn" data-id="${s0.id}" title="ひとつ下へ" aria-label="ひとつ下へ"${(k===vis.length-1||TSORT)?' disabled':''}>↓</button><select class="pubsel" data-id="${s0.id}"><option value="pub"${m.hidden?'':' selected'}>公開</option><option value="hid"${m.hidden?' selected':''}>非公開</option></select><button type="button" class="wdel" data-id="${s0.id}">作品を削除</button></div>`:'';
+    return `<li style="order:${k}" class="${k%2?'r':''}${m.hidden?' hid':''}" data-w-id="${s0.id}"><span class="wm-no" aria-hidden="true">${ROMAN[k]||''}</span><${A}${H}><span class="no">${k+1}</span><div><h3><span data-w="title">${esc(s.title)}</span></h3><div class="sub" data-w="en">${esc(s.en)}</div><p data-w="summary">${esc(s.summary)}</p><div class="tag" data-w="tag">${esc(s.tag)}</div>${info.chars?`<div class="wmeta">全${info.n}章 ／ 約${info.chars.toLocaleString('ja-JP')}字 ／ 読了 約${info.min}分</div>`:''}</div></${A}>${ctl}</li>`;
+  });
+  const sortBtns=SORTS.map(([k,l])=>{const on=TSORT&&TSORT.key===k;return `<button type="button" class="sbtn${on?' on':''}" data-sk="${k}">${l}${on?(TSORT.dir>0?' ↓':' ↑'):''}</button>`}).join('');
   root.innerHTML=`<header class="hero" id="top"><div class="hero-in">
     <div class="eyebrow" data-e="eyebrow">${esc(t.eyebrow)}</div>
     <div class="jp-t" data-e="title">${esc(t.title)}</div>
     <h1 data-e="en">${esc(t.en)}</h1>
     <button class="enter" type="button" id="enterBtn">ENTER THE ARCHIVE</button></div></header>
-  <section class="constel" id="gallery"><div class="eyebrow">THE CONSTELLATION</div><h2>収録作品</h2><div class="works" id="works"></div></section>`;
-  const vis=DATA.stories.filter(isVisible);
-  const lis=vis.map((s0,k)=>{const s=storyOf(s0);let info;try{info=workInfoOf(s0)}catch(e){info={n:0,chars:0,min:0}}const m=OV.meta[s0.id]||{};const A=EDIT?'div':'a';const H=EDIT?'':` href="#${s0.id}"`;
-    const ctl=EDIT?`<div class="wctl"><button type="button" class="wup" data-id="${s0.id}" title="ひとつ上へ" aria-label="ひとつ上へ"${k===0?' disabled':''}>↑</button><button type="button" class="wdn" data-id="${s0.id}" title="ひとつ下へ" aria-label="ひとつ下へ"${k===vis.length-1?' disabled':''}>↓</button><select class="pubsel" data-id="${s0.id}"><option value="pub"${m.hidden?'':' selected'}>公開</option><option value="hid"${m.hidden?' selected':''}>非公開</option></select><button type="button" class="wdel" data-id="${s0.id}">作品を削除</button></div>`:'';
-    return `<li style="order:${k}" class="${k%2?'r':''}${m.hidden?' hid':''}" data-w-id="${s0.id}"><span class="wm-no" aria-hidden="true">${ROMAN[k]||''}</span><${A}${H}><span class="no">${k+1}</span><div><h3><span data-w="title">${esc(s.title)}</span></h3><div class="sub" data-w="en">${esc(s.en)}</div><p data-w="summary">${esc(s.summary)}</p><div class="tag" data-w="tag">${esc(s.tag)}</div>${info.chars?`<div class="wmeta">全${info.n}章 ／ 約${info.chars.toLocaleString('ja-JP')}字 ／ 読了 約${info.min}分</div>`:''}</div></${A}>${ctl}${EDIT?`<button type="button" class="wgo" data-id="${s0.id}" title="閲覧画面で編集" aria-label="閲覧画面で編集">→</button>`:`<a class="wgo" href="#${s0.id}" aria-label="${esc(s.title)}を読む">→</a>`}</li>`});
+  <section class="constel" id="gallery"><div class="eyebrow">THE CONSTELLATION</div><h2>収録作品</h2>
+    <div class="sortbar" role="group" aria-label="並べ替え">${sortBtns}${TSORT?'<button type="button" class="sbtn" id="sortReset">元の順に戻す</button>':''}</div>
+    <div class="works" id="works"></div></section>
+  <section class="pal" id="overview"><div class="eyebrow">THE PALETTE</div><h2>収録作品のグラデーションバー早見表</h2>
+    <p class="ov-note">読後感を4つの軸で示しています。両端の語のあいだで、作品の位置を表しています。</p>
+    ${all.map(ovRow).join('')}</section>
+  <section class="dg" id="diag">${diagHTML()}</section>
+  <section class="mylib" id="library"><div class="eyebrow">MY LIBRARY</div><h2>My library</h2><div id="libList">${libHTML()}</div></section>`;
   $('works').innerHTML='<ol class="wcol">'+lis.filter((_,i)=>i%2===0).join('')+'</ol><ol class="wcol wcol-b">'+lis.filter((_,i)=>i%2===1).join('')+'</ol>';
   if(EDIT)bindWorkControls();
   $('enterBtn').onclick=()=>$('gallery').scrollIntoView();
+  root.querySelectorAll('.sbtn[data-sk]').forEach(b=>b.onclick=()=>{const k=b.dataset.sk;TSORT=(TSORT&&TSORT.key===k)?{key:k,dir:-TSORT.dir}:{key:k,dir:1};keepScrollY=window.scrollY;render()});
+  const sr=$('sortReset');if(sr)sr.onclick=()=>{TSORT=null;keepScrollY=window.scrollY;render()};
+  root.querySelectorAll('input[data-cw]').forEach(i=>i.oninput=()=>{i.nextElementSibling.textContent=i.value});
+  const dgo=$('diagGo');if(dgo)dgo.onclick=diagnose;
+  root.querySelectorAll('.lib-del').forEach(b=>b.onclick=()=>{libSave(libLoad().filter(r=>r.id!==b.dataset.lid));keepScrollY=window.scrollY;render()});
   const items=[...document.querySelectorAll('#works li')];
   if(EDIT||reduced){items.forEach(li=>li.classList.add('in'));}
   else{
@@ -865,6 +1018,7 @@ $('bAddCh').onclick=()=>{
   addChapter();
 };
 function collect(){
+  try{collectExtra()}catch(e){}
   if(STORY&&document.getElementById('prose')){
     const id=STORY.id;
     OV.stories[id]={chapters:chaptersNow()};
@@ -913,8 +1067,11 @@ async function save(){
       const kb=Math.round(bytes(doc.chapters||doc.chaptersZ)/1024);
       if(kb>1000){const s0=DATA.stories.find(x=>x.id===id);console.error('work too large',id,kb+'KB');throw {code:'「'+((s0&&s0.title)||id)+'」が大きすぎます('+kb+'KB / 上限1024KB)'}}
       batch.set(WCOL.doc(id),doc);
-      wrote[id]=sig;stats[id]={n:info.n,chars:info.chars};
+      wrote[id]=sig;stats[id]=pickStat(info);
     }
+    DATA.stories.forEach(s=>{const ov=OV.stories[s.id];
+      if(ov&&ov.chapters)stats[s.id]=pickStat(workInfo(ov.chapters));
+      else if(!stats[s.id])stats[s.id]=pickStat(workInfo(storyChapters(s)));});
     /* (2) 公開状態を変えた作品は、works 側の hidden も更新（非公開の本文を公開側から読ませないため） */
     DATA.stories.forEach(s=>{
       if(wrote[s.id])return;
@@ -922,7 +1079,7 @@ async function save(){
       if(h!==!!HBASE[s.id])batch.set(WCOL.doc(s.id),{hidden:h},{merge:true});
     });
     /* (3) サイト全体の設定（トップ文言・作品情報・掲載順・集計）は site/text */
-    const payload=JSON.parse(JSON.stringify({top:OV.top||{},meta:OV.meta||{},added:noImg(OV.added||[]),order:OV.order||[],stats}));
+    const payload=JSON.parse(JSON.stringify({top:OV.top||{},meta:OV.meta||{},added:noImg(OV.added||[]),order:OV.order||[],stats,diag:OV.diag||null}));
     const pkb=Math.round(bytes(payload)/1024);
     if(pkb>1000)throw {code:'site/text が大きすぎます('+pkb+'KB)'};
     const legacyDel=!!(RAW.stories||RAW.storiesZ);
@@ -1063,7 +1220,7 @@ async function applySnap(sn){
   RAW=sn.data()||{};
   /* 旧形式：本文が site/text に入っている場合（次の保存で works/{ID} へ移る） */
   if(RAW.storiesZ&&!RAW.stories)RAW.stories=JSON.parse(await ungz(RAW.storiesZ));
-  OV={stories:RAW.stories||{},top:RAW.top||{},meta:RAW.meta||{},added:RAW.added||[],order:RAW.order||[]};
+  OV={stories:RAW.stories||{},top:RAW.top||{},meta:RAW.meta||{},added:RAW.added||[],order:RAW.order||[],diag:RAW.diag||null};
   WLEG=new Set(Object.keys(OV.stories));WOK.clear();WDOC.clear();WDENY.clear();
   Object.keys(WSIG).forEach(k=>delete WSIG[k]);
   HBASE={};Object.keys(OV.meta).forEach(k=>{if(OV.meta[k]&&OV.meta[k].hidden)HBASE[k]=true});
