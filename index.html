@@ -881,16 +881,28 @@ async function save(){
     });
     /* (2) 旧形式の本文(chapters)は、新形式の本文(stories.s1)があれば不要 */
     if(payload.chapters&&payload.stories&&payload.stories.s1){delete payload.chapters;dels.push(['chapters'])}
+    delete payload.storiesZ;
     const bytes=x=>new Blob([JSON.stringify(x)]).size;
+    const plainStories=payload.stories||{};
+    /* (3) 本文が大きいときは圧縮して保存する（日本語は約半分以下になる） */
+    let zUsed=false;
+    if(bytes(payload)>700*1024&&typeof CompressionStream!=='undefined'){
+      try{payload.storiesZ=await gz(JSON.stringify(plainStories));delete payload.stories;zUsed=true}catch(e){console.warn('compress failed',e)}
+    }
     const kb=Math.round(bytes(payload)/1024);
     if(kb>1000){
       const parts=Object.keys(payload).map(k=>[k,Math.round(bytes(payload[k])/1024)]).sort((a,b)=>b[1]-a[1]);
-      const st=Object.keys(payload.stories||{}).map(k=>['stories.'+k,Math.round(bytes(payload.stories[k])/1024)]).sort((a,b)=>b[1]-a[1]);
+      const st=Object.keys(plainStories).map(k=>['stories.'+k,Math.round(bytes(plainStories[k])/1024)]).sort((a,b)=>b[1]-a[1]);
       console.error('payload too large',kb+'KB',parts,st);
-      try{alert('保存データが大きすぎます（'+kb+'KB / 上限1024KB）\n\n【内訳】\n'+parts.slice(0,6).map(x=>x[0]+': '+x[1]+'KB').join('\n')+(st.length?'\n\n【作品別】\n'+st.slice(0,6).map(x=>x[0]+': '+x[1]+'KB').join('\n'):''))}catch(e){}
+      try{alert('保存データが大きすぎます（'+kb+'KB / 上限1024KB）\n\n【内訳】\n'+parts.slice(0,6).map(x=>x[0]+': '+x[1]+'KB').join('\n')+(st.length?'\n\n【作品別（圧縮前）】\n'+st.slice(0,8).map(x=>x[0]+': '+x[1]+'KB').join('\n'):''))}catch(e){}
       throw {code:'データが大きすぎます('+kb+'KB)'};
     }
-    dels.forEach(d=>{const FV=firebase.firestore.FieldValue;if(d.length===1)payload[d[0]]=FV.delete();else{payload[d[0]]=payload[d[0]]||{};payload[d[0]][d[1]]=FV.delete()}});
+    const FV=firebase.firestore.FieldValue;
+    if(zUsed){payload.stories=FV.delete();dels.forEach(d=>{if(d.length===1)payload[d[0]]=FV.delete()})}
+    else{
+      if(RAW.storiesZ)payload.storiesZ=FV.delete();   /* 圧縮が不要になったら、圧縮版を消す */
+      dels.forEach(d=>{if(d.length===1)payload[d[0]]=FV.delete();else{payload[d[0]]=payload[d[0]]||{};payload[d[0]][d[1]]=FV.delete()}});
+    }
     await TEXT_DOC.set(payload,{merge:true});
     keepScrollY=window.scrollY;
     render();
@@ -1000,19 +1012,32 @@ function showLoadError(){
 }
 /* ---- 保存データの取得（時間切れ・再試行つき：モバイルで通信が止まっても、くるくるのままにしない） ---- */
 const withTimeout=(p,ms)=>new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error('timeout')),ms);p.then(v=>{clearTimeout(t);res(v)},e=>{clearTimeout(t);rej(e)})});
-function applySnap(sn){
+/* 大きな本文は gzip+base64 で圧縮して保存する（Firestoreの1MB上限対策） */
+async function gz(str){
+  const cs=new CompressionStream('gzip');const w=cs.writable.getWriter();w.write(new TextEncoder().encode(str));w.close();
+  const u=new Uint8Array(await new Response(cs.readable).arrayBuffer());
+  let bin='';for(let i=0;i<u.length;i+=0x8000)bin+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));
+  return btoa(bin);
+}
+async function ungz(b64){
+  const bin=atob(b64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  const ds=new DecompressionStream('gzip');const w=ds.writable.getWriter();w.write(u);w.close();
+  return new TextDecoder().decode(await new Response(ds.readable).arrayBuffer());
+}
+async function applySnap(sn){
   if(!sn||!sn.exists)return;
   RAW=sn.data()||{};
+  if(RAW.storiesZ&&!RAW.stories)RAW.stories=JSON.parse(await ungz(RAW.storiesZ));
   OV={stories:RAW.stories||{},top:RAW.top||{},meta:RAW.meta||{},added:RAW.added||[],order:RAW.order||[]};
   OV.added.forEach(a=>{if(!DATA.stories.find(x=>x.id===a.id))DATA.stories.push(a)});
   applyOrder();
 }
 async function fetchLatest(ms,fallback){
   if(!TEXT_DOC)throw new Error('no-firebase');
-  try{applySnap(await withTimeout(TEXT_DOC.get({source:'server'}),ms));return}
+  try{await applySnap(await withTimeout(TEXT_DOC.get({source:'server'}),ms));return}
   catch(e){if(!fallback)throw e}
-  try{applySnap(await withTimeout(TEXT_DOC.get({source:'cache'}),3000));return}catch(e){}
-  applySnap(await withTimeout(TEXT_DOC.get(),ms));
+  try{await applySnap(await withTimeout(TEXT_DOC.get({source:'cache'}),3000));return}catch(e){}
+  await applySnap(await withTimeout(TEXT_DOC.get(),ms));
 }
 let bootId=0;
 function boot(retry){
