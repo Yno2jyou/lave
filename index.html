@@ -868,11 +868,29 @@ async function save(){
     collect();
     if(!TEXT_DOC)throw {code:'firebase-unavailable'};
     RAW.stories=OV.stories;RAW.top=OV.top;RAW.meta=OV.meta;RAW.added=OV.added||[];RAW.order=OV.order||[];
-    /* Firestoreへ送る前の整形：挿絵(img)の混入と undefined を除き、サイズ超過を事前に検知 */
+    /* Firestoreへ送る前の整形：挿絵(img)の混入と undefined を除き、不要な重複を省いてサイズを抑える */
     const noImg=x=>JSON.parse(JSON.stringify(x,(k,v)=>k==='img'?undefined:v));
     const payload=JSON.parse(JSON.stringify({...RAW,stories:noImg(OV.stories),added:noImg(OV.added||[])}));
-    const kb=Math.round(new Blob([JSON.stringify(payload)]).size/1024);
-    if(kb>1000)throw {code:'データが大きすぎます('+kb+'KB / 上限1024KB)'};
+    const dels=[];   /* 保存データから削除する項目（Firestore上の古い重複を消す） */
+    /* (1) 作品本体に組み込み済みの本文と同じ内容の作品は、保存しない（表示は組み込み本文を使う） */
+    const norm=chs=>JSON.stringify((chs||[]).map((c,i)=>({t:c.title||'',p:(c.paragraphs||[]).map(x=>String(x).trim()).filter(Boolean),n:(c.n&&c.n!==ROMAN[i])?c.n:''})));
+    Object.keys(payload.stories||{}).forEach(id=>{
+      if(id==='s1')return;
+      const s0=DATA.stories.find(x=>x.id===id);const o=payload.stories[id];
+      if(s0&&s0.chapters&&o&&o.chapters&&norm(o.chapters)===norm(s0.chapters)){delete payload.stories[id];dels.push(['stories',id])}
+    });
+    /* (2) 旧形式の本文(chapters)は、新形式の本文(stories.s1)があれば不要 */
+    if(payload.chapters&&payload.stories&&payload.stories.s1){delete payload.chapters;dels.push(['chapters'])}
+    const bytes=x=>new Blob([JSON.stringify(x)]).size;
+    const kb=Math.round(bytes(payload)/1024);
+    if(kb>1000){
+      const parts=Object.keys(payload).map(k=>[k,Math.round(bytes(payload[k])/1024)]).sort((a,b)=>b[1]-a[1]);
+      const st=Object.keys(payload.stories||{}).map(k=>['stories.'+k,Math.round(bytes(payload.stories[k])/1024)]).sort((a,b)=>b[1]-a[1]);
+      console.error('payload too large',kb+'KB',parts,st);
+      try{alert('保存データが大きすぎます（'+kb+'KB / 上限1024KB）\n\n【内訳】\n'+parts.slice(0,6).map(x=>x[0]+': '+x[1]+'KB').join('\n')+(st.length?'\n\n【作品別】\n'+st.slice(0,6).map(x=>x[0]+': '+x[1]+'KB').join('\n'):''))}catch(e){}
+      throw {code:'データが大きすぎます('+kb+'KB)'};
+    }
+    dels.forEach(d=>{const FV=firebase.firestore.FieldValue;if(d.length===1)payload[d[0]]=FV.delete();else{payload[d[0]]=payload[d[0]]||{};payload[d[0]][d[1]]=FV.delete()}});
     await TEXT_DOC.set(payload,{merge:true});
     keepScrollY=window.scrollY;
     render();
