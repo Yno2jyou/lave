@@ -424,6 +424,25 @@ html.kbd-lock{scroll-behavior:auto!important}
 .lib-empty{font-family:'Noto Serif JP',serif;font-weight:300;color:#777;font-size:.9rem}
 .lib-add{position:absolute;z-index:120;transform:translateX(-50%);background:var(--ink);color:var(--paper);border:0;padding:.55rem .9rem;font-size:12px;letter-spacing:.06em;min-height:36px;white-space:nowrap}
 .lib-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:.6rem 1.1rem;font-size:12px;letter-spacing:.06em;z-index:130}
+
+.sgrp{display:inline-flex;align-items:center;gap:.4rem;padding:.3rem .5rem .3rem .8rem}
+.sgrp b{font-weight:400;letter-spacing:.08em;margin-right:.3rem}
+.sgrp span{padding:.2rem .55rem;border:1px solid #d8c9b3;color:var(--slate);font-size:11px}
+.sgrp span.a{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.gb-track.ed{cursor:pointer;touch-action:none;margin:.5rem 0}
+.gb-track.ed i{width:22px;height:22px;margin:-11px 0 0 -11px;border-width:3px;box-shadow:0 1px 4px rgba(0,0,0,.25);pointer-events:none}
+.dg{text-align:center}
+.dg .dq,.dg .ov-note,.dg #dres{margin-left:auto;margin-right:auto}
+.dg .dq{max-width:36rem}
+.dg #dres{max-width:36rem}
+.dg .dres-list{list-style-position:inside;padding-left:0}
+.dg .dqe{max-width:52rem;margin-left:auto;margin-right:auto;text-align:left}
+.lib-tools{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:0 0 2rem}
+.lib-filter{border:1px solid var(--ink);background:#fff;padding:.45rem .6rem;font-size:12px;min-height:36px;max-width:100%}
+.lib-ops{display:flex;gap:.9rem;align-items:center;margin-top:.4rem}
+.lib-up,.lib-dn{border:1px solid #d8c9b3;background:#fff;width:34px;height:34px;font-size:13px;cursor:pointer}
+.lib-up:disabled,.lib-dn:disabled{opacity:.35;cursor:default}
+.lib-ops .lib-del{margin-top:0}
 </style>
 </head>
 <body class="loading">
@@ -762,7 +781,7 @@ function workInfoOf(s0){
 
 /* ==== 並べ替え・読後感・読書診断・My library ==== */
 let TSORT=null;   /* {key, dir}  dir: 1=多い順, -1=少ない順 */
-const SORTS=[['chars','字数'],['chapters','章数'],['dlgRatio','会話の割合'],['dlgLen','台詞の長さ'],['person','一人称らしさ']];
+const SORTS=[['chars','字数','長い順','短い順'],['chapters','章数','多い順','少ない順'],['dlgRatio','台詞比率','会話重視順','地の文重視順'],['person','人称','一人称順','三人称順']];
 const AX={h:{name:'色相',l:'内面',r:'社会',from:'#5f7fa3',to:'#c98a4b'},l:{name:'明度',l:'希望',r:'絶望',from:'#f7f1e1',to:'#24252c'},s:{name:'彩度',l:'現実',r:'幻想',from:'#8c8c8c',to:'#9b5fd0'},t:{name:'色調',l:'抑制',r:'激情',from:'#7d8a93',to:'#b3261e'}};
 const AXK=['h','l','s','t'];
 const DIAG_DEF=[
@@ -779,7 +798,7 @@ const DIAG_DEF=[
 ];
 function sortedVis(vis){
   if(!TSORT)return vis;
-  const val=s0=>{const st=wStats(s0);return({chars:st.chars,chapters:st.n,dlgRatio:st.dlgRatio,dlgLen:st.dlgAvg,person:st.pron1k})[TSORT.key]||0};
+  const val=s0=>{const st=wStats(s0);return({chars:st.chars,chapters:st.n,dlgRatio:st.dlgRatio,person:st.pron1k})[TSORT.key]||0};
   return vis.map((s0,i)=>[s0,i,val(s0)]).sort((a,b)=>((b[2]-a[2])*TSORT.dir)||(a[1]-b[1])).map(x=>x[0]);
 }
 function wStats(s0){
@@ -790,9 +809,21 @@ function wStats(s0){
   return workInfo(storyChapters(s0));
 }
 function colOf(id){const c=((OV.meta||{})[id]||{}).col||{};const o={};AXK.forEach(k=>{o[k]=typeof c[k]==='number'?c[k]:50});return o}
-function barHTML(k,v){const a=AX[k];return `<div class="gbar"><div class="gb-lab"><span>${a.l}</span><em>${a.name}</em><span>${a.r}</span></div><div class="gb-track" style="background:linear-gradient(90deg,${a.from},${a.to})"><i style="left:${v}%"></i></div></div>`}
+function barHTML(k,v,id){const a=AX[k];const ed=id?` data-cw="${id}" data-ax="${k}" data-v="${v}"`:'';
+  return `<div class="gbar"><div class="gb-lab"><span>${a.l}</span><em>${a.name}${id?'　'+v:''}</em><span>${a.r}</span></div><div class="gb-track${id?' ed':''}"${ed} style="background:linear-gradient(90deg,${a.from},${a.to})"><i style="left:${v}%"></i></div></div>`}
 function ovRow(s0){const s=storyOf(s0);const c=colOf(s0.id);
-  return `<div class="pal-row"><div class="pal-t">${esc(s.title)}</div>${AXK.map(k=>barHTML(k,c[k])).join('')}${EDIT?`<div class="pal-edit">${AXK.map(k=>`<label>${AX[k].name} <input type="range" min="0" max="100" value="${c[k]}" data-cw="${s0.id}" data-ax="${k}"><span>${c[k]}</span></label>`).join('')}</div>`:''}</div>`}
+  return `<div class="pal-row"><div class="pal-t">${esc(s.title)}</div>${AXK.map(k=>barHTML(k,c[k],EDIT?s0.id:'')).join('')}</div>`}
+/* 管理：グラデーションバーの丸を直接ドラッグ（バー上のどこをタップしても丸が移動） */
+function bindBarDrag(){
+  document.querySelectorAll('.gb-track[data-cw]').forEach(tr=>{
+    const set=e=>{const r=tr.getBoundingClientRect();const v=Math.round(Math.min(100,Math.max(0,(e.clientX-r.left)/r.width*100)));
+      tr.dataset.v=v;tr.querySelector('i').style.left=v+'%';
+      const em=tr.parentElement.querySelector('em');if(em)em.textContent=AX[tr.dataset.ax].name+'　'+v};
+    tr.addEventListener('pointerdown',e=>{try{tr.setPointerCapture(e.pointerId)}catch(_){}tr._d=true;set(e);e.preventDefault()});
+    tr.addEventListener('pointermove',e=>{if(tr._d)set(e)});
+    ['pointerup','pointercancel'].forEach(ev=>tr.addEventListener(ev,()=>{tr._d=false}));
+  });
+}
 function diagQs(){const q=(OV.diag&&OV.diag.questions)||[];return DIAG_DEF.map((d,i)=>({text:(q[i]&&q[i].text)||d.text,axis:(q[i]&&AX[q[i].axis])?q[i].axis:d.axis}))}
 function diagHTML(){
   const qs=diagQs();
@@ -814,10 +845,24 @@ const LIB_KEY='yosetsu-library';
 function libLoad(){try{const a=JSON.parse(localStorage.getItem(LIB_KEY)||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}}
 function libSave(a){try{localStorage.setItem(LIB_KEY,JSON.stringify(a))}catch(e){}}
 function fmtAt(iso){const d=new Date(iso);const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`}
-function libHTML(){const a=libLoad();if(!a.length)return `<p class="lib-empty">作品の本文を選択すると、ここに記録できます。</p>`;
-  return a.slice().reverse().map(r=>`<figure class="lib-item"><blockquote>“${esc(r.text)}”</blockquote><figcaption>${esc(r.work)} ／ ${esc(r.chapter)} ／ ${fmtAt(r.at)}</figcaption><button type="button" class="lib-del" data-lid="${esc(r.id)}">記録から削除</button></figure>`).join('')}
+let LIBF='';   /* 絞り込み中の作品名 */
+function libOrderBy(mode){const a=libLoad();
+  if(mode==='new')a.sort((x,y)=>String(y.at).localeCompare(String(x.at)));
+  else if(mode==='old')a.sort((x,y)=>String(x.at).localeCompare(String(y.at)));
+  else a.sort((x,y)=>String(x.work).localeCompare(String(y.work),'ja')||String(x.at).localeCompare(String(y.at)));
+  libSave(a)}
+function libMove(id,d){const a=libLoad();const i=a.findIndex(r=>r.id===id),j=i+d;if(i<0||j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];libSave(a)}
+function libHTML(){
+  const all=libLoad();
+  if(!all.length)return `<p class="lib-empty">作品の本文を選択すると、ここに記録できます。</p>`;
+  const works=[...new Set(all.map(r=>r.work))];
+  if(LIBF&&!works.includes(LIBF))LIBF='';
+  const a=LIBF?all.filter(r=>r.work===LIBF):all;
+  const tools=`<div class="lib-tools"><button type="button" class="sbtn" data-ls="new">新しい順</button><button type="button" class="sbtn" data-ls="old">古い順</button><button type="button" class="sbtn" data-ls="work">作品順</button><select id="libFilter" class="lib-filter" aria-label="作品で絞り込む"><option value="">すべての作品</option>${works.map(w=>`<option value="${esc(w)}"${w===LIBF?' selected':''}>${esc(w)}</option>`).join('')}</select><button type="button" class="sbtn" id="libClear">すべて削除</button></div>`;
+  return tools+a.map(r=>{const i=all.indexOf(r);
+    return `<figure class="lib-item"><blockquote>“${esc(r.text)}”</blockquote><figcaption>${esc(r.work)} ／ ${esc(r.chapter)} ／ ${fmtAt(r.at)}</figcaption><div class="lib-ops">${LIBF?'':`<button type="button" class="lib-up" data-lid="${esc(r.id)}" aria-label="ひとつ上へ"${i===0?' disabled':''}>↑</button><button type="button" class="lib-dn" data-lid="${esc(r.id)}" aria-label="ひとつ下へ"${i===all.length-1?' disabled':''}>↓</button>`}<button type="button" class="lib-del" data-lid="${esc(r.id)}">削除</button></div></figure>`}).join('')}
 function collectExtra(){
-  document.querySelectorAll('input[data-cw]').forEach(i=>{const id=i.dataset.cw;const m=OV.meta[id]||{};OV.meta[id]={...m,col:{...(m.col||{}),[i.dataset.ax]:+i.value}}});
+  document.querySelectorAll('.gb-track[data-cw]').forEach(tr=>{const id=tr.dataset.cw;const m=OV.meta[id]||{};OV.meta[id]={...m,col:{...(m.col||{}),[tr.dataset.ax]:+tr.dataset.v}}});
   const qs=document.querySelectorAll('.dqt');
   if(qs.length){const sels=document.querySelectorAll('.dqa');OV.diag={questions:[...qs].map((el,i)=>({text:el.value.trim()||DIAG_DEF[i].text,axis:sels[i]?sels[i].value:DIAG_DEF[i].axis}))}}
 }
@@ -841,7 +886,7 @@ function saveSel(){
     if(sec){const h=sec.querySelector('h2');const no=sec.querySelector('.no');chapter=(h&&h.textContent.trim())||('Chapter '+(no?no.textContent.trim():''))}}catch(e){}
   const tEl=document.querySelector('.portal em, .portal [data-s="title"]');
   const work=((tEl&&tEl.textContent)||(STORY&&STORY.title)||'').trim();
-  const lib=libLoad();lib.push({id:Date.now().toString(36),text,work,chapter,at:new Date().toISOString()});libSave(lib);
+  const lib=libLoad();lib.unshift({id:Date.now().toString(36),text,work,chapter,at:new Date().toISOString()});libSave(lib);
   hideSel();sel.removeAllRanges();libToast('My libraryに記録しました');
 }
 function libToast(m){const d=document.createElement('div');d.className='lib-toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),1800)}
@@ -856,28 +901,33 @@ function renderTop(){
     const ctl=EDIT?`<div class="wctl"><button type="button" class="wup" data-id="${s0.id}" title="ひとつ上へ" aria-label="ひとつ上へ"${(k===0||TSORT)?' disabled':''}>↑</button><button type="button" class="wdn" data-id="${s0.id}" title="ひとつ下へ" aria-label="ひとつ下へ"${(k===vis.length-1||TSORT)?' disabled':''}>↓</button><select class="pubsel" data-id="${s0.id}"><option value="pub"${m.hidden?'':' selected'}>公開</option><option value="hid"${m.hidden?' selected':''}>非公開</option></select><button type="button" class="wdel" data-id="${s0.id}">作品を削除</button></div>`:'';
     return `<li style="order:${k}" class="${k%2?'r':''}${m.hidden?' hid':''}" data-w-id="${s0.id}"><span class="wm-no" aria-hidden="true">${ROMAN[k]||''}</span><${A}${H}><span class="no">${k+1}</span><div><h3><span data-w="title">${esc(s.title)}</span></h3><div class="sub" data-w="en">${esc(s.en)}</div><p data-w="summary">${esc(s.summary)}</p><div class="tag" data-w="tag">${esc(s.tag)}</div>${info.chars?`<div class="wmeta">全${info.n}章 ／ 約${info.chars.toLocaleString('ja-JP')}字 ／ 読了 約${info.min}分</div>`:''}</div></${A}>${ctl}</li>`;
   });
-  const sortBtns=SORTS.map(([k,l])=>{const on=TSORT&&TSORT.key===k;return `<button type="button" class="sbtn${on?' on':''}" data-sk="${k}">${l}${on?(TSORT.dir>0?' ↓':' ↑'):''}</button>`}).join('');
+  const sortBtns=SORTS.map(([k,l,a,b])=>{const on=TSORT&&TSORT.key===k;return `<button type="button" class="sbtn sgrp" data-sk="${k}" aria-label="${l}で並べ替え"><b>${l}</b><span class="${on&&TSORT.dir>0?'a':''}">${a}</span><span class="${on&&TSORT.dir<0?'a':''}">${b}</span></button>`}).join('');
   root.innerHTML=`<header class="hero" id="top"><div class="hero-in">
     <div class="eyebrow" data-e="eyebrow">${esc(t.eyebrow)}</div>
     <div class="jp-t" data-e="title">${esc(t.title)}</div>
     <h1 data-e="en">${esc(t.en)}</h1>
     <button class="enter" type="button" id="enterBtn">ENTER THE ARCHIVE</button></div></header>
   <section class="constel" id="gallery"><div class="eyebrow">THE CONSTELLATION</div><h2>収録作品</h2>
-    <div class="sortbar" role="group" aria-label="並べ替え">${sortBtns}${TSORT?'<button type="button" class="sbtn" id="sortReset">元の順に戻す</button>':''}</div>
+    <div class="sortbar" role="group" aria-label="並べ替え">${sortBtns}</div>
     <div class="works" id="works"></div></section>
-  <section class="pal" id="overview"><div class="eyebrow">THE PALETTE</div><h2>収録作品のグラデーションバー早見表</h2>
-    <p class="ov-note">読後感を4つの軸で示しています。両端の語のあいだで、作品の位置を表しています。</p>
+  <section class="pal" id="overview"><div class="eyebrow">THE PALETTE</div><h2>収録作品グラデーション</h2>
+    <p class="ov-note">読後感を4つの軸で、グラデーションによって示しています。</p>
     ${all.map(ovRow).join('')}</section>
   <section class="dg" id="diag">${diagHTML()}</section>
   <section class="mylib" id="library"><div class="eyebrow">MY LIBRARY</div><h2>My library</h2><div id="libList">${libHTML()}</div></section>`;
   $('works').innerHTML='<ol class="wcol">'+lis.filter((_,i)=>i%2===0).join('')+'</ol><ol class="wcol wcol-b">'+lis.filter((_,i)=>i%2===1).join('')+'</ol>';
   if(EDIT)bindWorkControls();
   $('enterBtn').onclick=()=>$('gallery').scrollIntoView();
-  root.querySelectorAll('.sbtn[data-sk]').forEach(b=>b.onclick=()=>{const k=b.dataset.sk;TSORT=(TSORT&&TSORT.key===k)?{key:k,dir:-TSORT.dir}:{key:k,dir:1};keepScrollY=window.scrollY;render()});
-  const sr=$('sortReset');if(sr)sr.onclick=()=>{TSORT=null;keepScrollY=window.scrollY;render()};
-  root.querySelectorAll('input[data-cw]').forEach(i=>i.oninput=()=>{i.nextElementSibling.textContent=i.value});
+  root.querySelectorAll('.sbtn[data-sk]').forEach(b=>b.onclick=()=>{const k=b.dataset.sk;if(!TSORT||TSORT.key!==k)TSORT={key:k,dir:1};else if(TSORT.dir>0)TSORT={key:k,dir:-1};else TSORT=null;keepScrollY=window.scrollY;render()});
   const dgo=$('diagGo');if(dgo)dgo.onclick=diagnose;
-  root.querySelectorAll('.lib-del').forEach(b=>b.onclick=()=>{libSave(libLoad().filter(r=>r.id!==b.dataset.lid));keepScrollY=window.scrollY;render()});
+  const rr=()=>{keepScrollY=window.scrollY;render()};
+  root.querySelectorAll('.lib-del').forEach(b=>b.onclick=()=>{if(!confirm('この記録を削除しますか？'))return;libSave(libLoad().filter(r=>r.id!==b.dataset.lid));rr()});
+  root.querySelectorAll('.lib-up').forEach(b=>b.onclick=()=>{libMove(b.dataset.lid,-1);rr()});
+  root.querySelectorAll('.lib-dn').forEach(b=>b.onclick=()=>{libMove(b.dataset.lid,1);rr()});
+  root.querySelectorAll('.sbtn[data-ls]').forEach(b=>b.onclick=()=>{libOrderBy(b.dataset.ls);rr()});
+  const lf=$('libFilter');if(lf)lf.onchange=()=>{LIBF=lf.value;rr()};
+  const lc=$('libClear');if(lc)lc.onclick=()=>{if(confirm('My libraryの記録をすべて削除しますか？')){libSave([]);LIBF='';rr()}};
+  bindBarDrag();
   const items=[...document.querySelectorAll('#works li')];
   if(EDIT||reduced){items.forEach(li=>li.classList.add('in'));}
   else{
