@@ -985,7 +985,8 @@ function sortedVis(vis){
 let STAT_BUSY=false,STAT_TRIED=false;
 async function ensureStats(){
   if(STAT_BUSY||!WCOL)return false;
-  const need=DATA.stories.filter(s0=>isVisible(s0)&&!hasStats(s0)&&!WNEW.has(s0.id)&&!WOK.has(s0.id)&&!WDENY.has(s0.id));
+  const lib=libNeedIds();
+  const need=DATA.stories.filter(s0=>isVisible(s0)&&(!hasStats(s0)||lib.has(s0.id))&&!WNEW.has(s0.id)&&!WOK.has(s0.id)&&!WDENY.has(s0.id));
   if(!need.length)return false;
   STAT_BUSY=true;let n=0;
   await Promise.all(need.map(async s0=>{try{await loadWork(s0.id,8000,true);n++}catch(e){}}));
@@ -1049,6 +1050,9 @@ function libSave(a){try{localStorage.setItem(LIB_KEY,JSON.stringify(a))}catch(e)
 function fmtAt(iso){const d=new Date(iso);const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`}
 /* 記録した時点の作品名・章名ではなく、表示のたびに最新の名前を引き直す（作品IDと、本文が属する章で照合） */
 let LIBMEMO={};
+/* 章タイトルは works/{ID} の最新本文にある。読み込み前の組み込み本文では空なので、その場合は「Chapter I」にせず記録時の名前を使う */
+function libLoaded(x){const o=OV.stories[x.id];return !!(o&&o.chapters)||WOK.has(x.id)||WNEW.has(x.id)||WDENY.has(x.id)}
+function libNeedIds(){const L=libLoad();const ids=new Set(L.map(r=>r.wid).filter(Boolean));if(L.some(r=>!r.wid))DATA.stories.forEach(x=>ids.add(x.id));return ids}
 function libNorm(t){return String(t||'').replace(/\s+/g,'')}
 function libChs(x){
   if(LIBMEMO[x.id])return LIBMEMO[x.id];
@@ -1058,9 +1062,11 @@ function libChs(x){
 function libResolve(r){
   let work=r.work,chapter=r.chapter;
   try{
-    const live=x=>!((OV.meta||{})[x.id]||{}).deleted;
+    const live=x=>!((OV.meta||{})[x.id]||{}).deleted&&libLoaded(x);
     const needle=libNorm(r.text);
     const label=(chs,i)=>chs[i]?(chs[i].title||('Chapter '+ROMAN[i])):null;
+    const s00=r.wid?DATA.stories.find(x=>x.id===r.wid&&!((OV.meta||{})[x.id]||{}).deleted):null;
+    if(s00)work=storyOf(s00).title||work;
     let s0=r.wid?DATA.stories.find(x=>x.id===r.wid&&live(x)):null;
     let idx=-1;
     if(s0){
