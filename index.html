@@ -612,6 +612,13 @@ html.kbd-lock{scroll-behavior:auto!important}
 @media(max-width:820px){.ctl{top:10px;right:10px;gap:0}.ctl button{padding:0 .2rem}}
 
 .gb-track::before{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:#b8a48e;pointer-events:none}
+
+/* 並び替え：選択中（濃いブロンズ＋実線）とホバー（薄い下線）を区別。2回押すと解除して元の順へ */
+.sside:hover,.sside:focus-visible{color:var(--slate)}
+.sside:hover::after,.sside:focus-visible::after{transform:scaleX(0);opacity:1}
+@media(hover:hover){.sside:hover{color:var(--ink)}.sside:hover::after{transform:scaleX(1);opacity:.25}}
+.sside.a,.sside.a:hover,.sside.a:focus-visible{color:var(--bronze)}
+.sside.a::after,.sside.a:hover::after{transform:scaleX(1);opacity:1}
 </style>
 </head>
 <body class="loading">
@@ -1048,37 +1055,52 @@ const LIB_KEY='yosetsu-library';
 function libLoad(){try{const a=JSON.parse(localStorage.getItem(LIB_KEY)||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}}
 function libSave(a){try{localStorage.setItem(LIB_KEY,JSON.stringify(a))}catch(e){}}
 function fmtAt(iso){const d=new Date(iso);const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`}
-/* 記録した時点の作品名・章名ではなく、表示のたびに最新の名前を引き直す（作品IDと、本文が属する章で照合） */
+/* 記録した時点の名前・文章ではなく、表示のたびに最新の作品名・章名・本文へ引き直す */
 let LIBMEMO={};
+function libNorm(t){return String(t||'').replace(/\s+/g,'')}
 /* 章タイトルは works/{ID} の最新本文にある。読み込み前の組み込み本文では空なので、その場合は「Chapter I」にせず記録時の名前を使う */
 function libLoaded(x){const o=OV.stories[x.id];return !!(o&&o.chapters)||WOK.has(x.id)||WNEW.has(x.id)||WDENY.has(x.id)}
 function libNeedIds(){const L=libLoad();const ids=new Set(L.map(r=>r.wid).filter(Boolean));if(L.some(r=>!r.wid))DATA.stories.forEach(x=>ids.add(x.id));return ids}
-function libNorm(t){return String(t||'').replace(/\s+/g,'')}
-function libChs(x){
+function libRaw(x){
   if(LIBMEMO[x.id])return LIBMEMO[x.id];
   let chs=[];try{chs=storyChapters(x)||[]}catch(e){}
-  return LIBMEMO[x.id]=chs.map((c,i)=>({i,title:c.title,n:libNorm((c.paragraphs||[]).filter(p=>p!==SEP).join(''))}));
+  return LIBMEMO[x.id]=chs.map((c,i)=>{const raw=(c.paragraphs||[]).filter(p=>p!==SEP).join('\n');let n='';const map=[];for(let k=0;k<raw.length;k++){if(!/\s/.test(raw[k])){n+=raw[k];map.push(k)}}return{i,title:c.title,raw,n,map}});
 }
+const LIBCTX=12;   /* 前後それぞれ何文字を目印にするか */
+function libCtx(n,at,len){return{pre:n.slice(Math.max(0,at-LIBCTX),at),post:n.slice(at+len,at+len+LIBCTX)}}
 function libResolve(r){
-  let work=r.work,chapter=r.chapter;
+  let work=r.work,chapter=r.chapter,text=r.text,pre=r.pre,post=r.post,cidx=r.cidx,changed=false;
   try{
     const live=x=>!((OV.meta||{})[x.id]||{}).deleted&&libLoaded(x);
     const needle=libNorm(r.text);
-    const label=(chs,i)=>chs[i]?(chs[i].title||('Chapter '+ROMAN[i])):null;
+    const label=c=>c.title||('Chapter '+ROMAN[c.i]);
     const s00=r.wid?DATA.stories.find(x=>x.id===r.wid&&!((OV.meta||{})[x.id]||{}).deleted):null;
     if(s00)work=storyOf(s00).title||work;
-    let s0=r.wid?DATA.stories.find(x=>x.id===r.wid&&live(x)):null;
-    let idx=-1;
-    if(s0){
-      const chs=libChs(s0);
-      idx=needle?chs.findIndex(c=>c.n.includes(needle)):-1;
-      if(idx<0&&Number.isInteger(r.cidx)&&r.cidx<chs.length)idx=r.cidx;   /* 本文が書き換わった場合は、記録時の章番号で */
-    }else{
-      for(const x of DATA.stories){if(!live(x))continue;const chs=libChs(x);const k=needle?chs.findIndex(c=>c.n.includes(needle)):-1;if(k>=0){s0=x;idx=k;break}}   /* 旧い記録：本文から作品を探す */
-    }
-    if(s0){work=storyOf(s0).title||work;const l=label(libChs(s0),idx);if(l)chapter=l}
+    const find=x=>{
+      const chs=libRaw(x);
+      const k=needle?chs.findIndex(c=>c.n.includes(needle)):-1;
+      if(k>=0)return{c:chs[k],at:chs[k].n.indexOf(needle),len:needle.length,same:true};
+      if(typeof r.pre==='string'&&typeof r.post==='string'&&(r.pre||r.post)){   /* 文章が書き換わった：前後の目印の間を新しい文章とみなす */
+        const order=chs.map((c,i)=>i).sort((u,v)=>(u===r.cidx?-1:v===r.cidx?1:0));
+        for(const i of order){const c=chs[i];let a=0,e=c.n.length;
+          if(r.pre){const pi=c.n.indexOf(r.pre);if(pi<0)continue;a=pi+r.pre.length}
+          if(r.post){const qi=c.n.indexOf(r.post,a);if(qi<0)continue;e=qi}
+          if(e>a&&e-a<=needle.length*4+80)return{c,at:a,len:e-a,same:false};
+        }
+      }
+      return null;
+    };
+    let s0=r.wid?DATA.stories.find(x=>x.id===r.wid&&live(x)):null,f=null;
+    if(s0)f=find(s0);
+    else for(const x of DATA.stories){if(!live(x))continue;const g=find(x);if(g){s0=x;f=g;break}}   /* 旧い記録：本文から作品を探す */
+    if(f){
+      chapter=label(f.c);cidx=f.c.i;
+      if(!f.same){text=f.c.raw.slice(f.c.map[f.at],f.c.map[f.at+f.len-1]+1).trim();changed=true}
+      const k=libCtx(f.c.n,f.at,f.len);
+      if(k.pre!==r.pre||k.post!==r.post){pre=k.pre;post=k.post;changed=true}
+    }else if(s0){const c=Number.isInteger(r.cidx)&&libRaw(s0)[r.cidx];if(c)chapter=label(c)}
   }catch(e){}
-  return{work,chapter};
+  return{work,chapter,text,pre,post,cidx,changed};
 }
 let LIBF='';   /* 絞り込み中の作品名 */
 function libOrderBy(mode){const a=libLoad();
@@ -1090,6 +1112,8 @@ function libMove(id,d){const a=libLoad();const i=a.findIndex(r=>r.id===id),j=i+d
 function libHTML(){
   LIBMEMO={};
   const all=libLoad().map(r=>({...r,...libResolve(r)}));
+  const chg=all.filter(r=>r.changed);   /* 文章や目印が変わった記録は保存し直す（次の修正も追えるように） */
+  if(chg.length){const mp=new Map(chg.map(r=>[r.id,r]));libSave(libLoad().map(r=>{const u=mp.get(r.id);return u?{...r,text:u.text,pre:u.pre,post:u.post,cidx:u.cidx,work:u.work,chapter:u.chapter}:r}))}
   if(!all.length)return `<p class="lib-empty">作品の本文を選択すると、ここに記録できます。</p>`;
   const works=[...new Set(all.map(r=>r.work))];
   if(LIBF&&!works.includes(LIBF))LIBF='';
@@ -1124,7 +1148,8 @@ function saveSel(){
   const tEl=document.querySelector('.portal em, .portal [data-s="title"]');
   const work=((tEl&&tEl.textContent)||(STORY&&STORY.title)||'').trim();
   let cidx=null;try{const a=sel.anchorNode;const el=a&&(a.nodeType===1?a:a.parentElement);const sec=el&&el.closest('section.chap');if(sec)cidx=[...document.querySelectorAll('#prose section.chap')].indexOf(sec)}catch(e){}
-  const lib=libLoad();lib.unshift({id:Date.now().toString(36),text,work,chapter,wid:sid()||null,cidx,at:new Date().toISOString()});libSave(lib);
+  let pre='',post='';try{const a=sel.anchorNode;const el=a&&(a.nodeType===1?a:a.parentElement);const sec=el&&el.closest('section.chap');if(sec){const n=libNorm([...sec.querySelectorAll('p')].filter(q=>!q.classList.contains('sep')).map(q=>q.textContent).join('\n'));const nd=libNorm(text);const i=n.indexOf(nd);if(i>=0){const k=libCtx(n,i,nd.length);pre=k.pre;post=k.post}}}catch(e){}
+  const lib=libLoad();lib.unshift({id:Date.now().toString(36),text,work,chapter,wid:sid()||null,cidx,pre,post,at:new Date().toISOString()});libSave(lib);
   hideSel();sel.removeAllRanges();libToast('My libraryに追加しました');
 }
 function libToast(m){const d=document.createElement('div');d.className='lib-toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),1800)}
