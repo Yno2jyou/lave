@@ -896,7 +896,7 @@ function renderStory(id){
     if(m.title)p.querySelector('em').textContent=m.title;else if(RAW.title)p.querySelector('h1').innerHTML=RAW.title;
     if(m.summary)p.querySelector('.abs').textContent=m.summary;else if(RAW.abstract)p.querySelector('.abs').innerHTML=RAW.abstract;}
   prose=$('prose');cv=$('canvas');gr=$('grid');
-  {const en=root.querySelector('.portal .enter');if(en)en.onclick=()=>(matchMedia('(max-width:820px)').matches?$('wpal'):$('read')).scrollIntoView()}   /* Enter：グラデーション→本文の順に見せる */
+  {const en=root.querySelector('.portal .enter');if(en)en.onclick=()=>(matchMedia('(max-width:820px)').matches&&$('wpal')||$('read')).scrollIntoView()}   /* Enter：グラデーション→本文の順に見せる */
   if(EDIT)bindBarDrag();
   buildScenes();buildGallery();watchProse();
   if(!EDIT&&!pic)addChapMeta();
@@ -961,6 +961,8 @@ function workInfoOf(s0){
 }
 
 /* ==== 並べ替え・読後感・読書診断・My library ==== */
+/* 読書診断とグラデーションバー（THE PALETTE）の表示スイッチ。false で非表示（機能・データ・編集処理は残す）。true で再表示 */
+const SHOW_DIAG_PALETTE=false;
 let TSORT=null;   /* {key, dir}  dir: 1=多い順, -1=少ない順 */
 const SORTS=[['chars','字数','多い','少ない'],['chapters','章数','多い','少ない'],['person','人称','一人称','三人称'],['dlgRatio','比率','会話重視','地の文重視']];
 const AX={h:{name:'色相',l:'内面',r:'社会',from:'#5f7fa3',to:'#c98a4b'},l:{name:'明度',l:'絶望',r:'希望',from:'#24252c',to:'#f7f1e1'},s:{name:'彩度',l:'現実',r:'幻想',from:'#8c8c8c',to:'#9b5fd0'},t:{name:'色調',l:'抑制',r:'激情',from:'#7d8a93',to:'#b3261e'}};
@@ -1012,7 +1014,7 @@ function dispV(k,v){v=+v;if(v===50)return '0';const a=AX[k];return v<50?a.l+' '+
 function barHTML(k,v,id){const a=AX[k];const ed=id?` data-cw="${id}" data-ax="${k}" data-v="${v}"`:'';
   return `<div class="gbar"><div class="gb-lab"><span>${a.l}</span><em>${a.name}${id?'　'+dispV(k,v):''}</em><span>${a.r}</span></div><div class="gb-track${id?' ed':''}"${ed} style="background:linear-gradient(90deg,${a.from},${a.to})"><i style="left:${v}%"></i></div></div>`}
 /* 作品ページ（タイトルと本文の間）に置くグラデーション。管理画面ではここで丸をドラッグして設定する */
-function wpalHTML(id){const c=colOf(id);
+function wpalHTML(id){if(!SHOW_DIAG_PALETTE)return '';const c=colOf(id);
   return `<section class="wpal" id="wpal" aria-label="THE PALETTE"><div class="eyebrow">THE PALETTE</div><div class="wpal-bars">${AXK.map(k=>barHTML(k,c[k],EDIT?id:'')).join('')}</div></section>`}
 /* 管理：グラデーションバーの丸を直接ドラッグ（バー上のどこをタップしても丸が移動） */
 function bindBarDrag(){
@@ -1173,7 +1175,7 @@ function renderTop(){
   <section class="constel" id="gallery"><div class="eyebrow">THE CONSTELLATION</div><h2>収録作品</h2>
     <div class="sortbar" role="group" aria-label="並べ替え">${sortBtns}</div>
     <div class="works" id="works"></div></section>
-  <section class="dg" id="diag">${diagHTML()}</section>
+  ${SHOW_DIAG_PALETTE?`<section class="dg" id="diag">${diagHTML()}</section>`:''}
   <section class="mylib" id="library"><div class="eyebrow">MY LIBRARY</div><h2>My library</h2><div id="libList">${libHTML()}</div></section>`;
   $('works').innerHTML='<ol class="wcol">'+lis.join('')+'</ol>';
   if(EDIT)bindWorkControls();
