@@ -557,6 +557,9 @@ html.kbd-lock{scroll-behavior:auto!important}
 #editor button.primary{color:#e3c49f}
 #editor button.primary::after{transform:scaleX(1)}
 #editor button::after{background:#c9a27a}
+.cedit .ccopy{border:0!important;background:none!important;box-shadow:none;border-radius:0;font-family:'Noto Serif JP',serif;font-weight:300;letter-spacing:.16em;color:var(--bronze);font-size:12px;padding:.55rem .4rem;min-height:44px;min-width:44px;position:relative;cursor:pointer;transition:color .3s}
+.cedit .ccopy::after{content:"";position:absolute;left:.2rem;right:.2rem;bottom:.3rem;height:1px;background:var(--bronze);transform:scaleX(0);transform-origin:left;transition:transform .45s cubic-bezier(.2,.7,.2,1)}
+.cedit .ccopy:hover::after,.cedit .ccopy:focus-visible::after{transform:scaleX(1)}
 .lib-filter,.pubsel{border:0!important;border-bottom:1px solid #b8a48e!important;border-radius:0;background:none!important;font-family:'Noto Serif JP',serif;font-weight:300;letter-spacing:.1em;color:var(--slate);padding:.55rem .3rem;min-height:44px}
 .lib-tools{gap:.2rem 1.8rem}
 #diagGo{margin-top:.4rem}
@@ -631,7 +634,7 @@ html.kbd-lock{scroll-behavior:auto!important}
 <div id="loader"><div class="spin"></div><p id="lerr"></p><button id="lretry" type="button" style="display:none">再読み込み</button></div>
 <footer><span>Y2 ARCHIVE</span><a href="#" id="admLink">ADMIN</a></footer>
 
-<div id="editor"><span class="st" id="est"></span><button class="primary" id="bSave">保存</button><button id="bAddCh" type="button">章を追加</button><button id="bSep" type="button">区切り線</button><button id="bWork">作品を追加</button><button id="bChap" type="button">Chapters</button><button id="bCopy">本文コピー</button><button id="bCancel">やめる</button><button id="bOut">ログアウト</button></div>
+<div id="editor"><span class="st" id="est"></span><button class="primary" id="bSave">保存</button><button id="bAddCh" type="button">章を追加</button><button id="bSep" type="button">区切り線</button><button id="bWork">作品を追加</button><button id="bChap" type="button">Chapters</button><button id="bCopy" type="button">コピー</button><button id="bCancel">やめる</button><button id="bOut">ログアウト</button></div>
 <div class="login" id="login" role="dialog" aria-label="管理者ログイン">
   <div class="lb"><button class="x" type="button" id="lx">CLOSE ✕</button><h4>Administrator</h4>
     <input id="lmail" type="email" placeholder="メールアドレス" autocomplete="username">
@@ -1260,6 +1263,7 @@ function render(){
   else{STORY=null;S=[];scenes=[];cur=-1;renderTop()}
   bindEdit();
   $('bWork').style.display=STORY?'none':'';
+  ['bAddCh','bSep','bCopy'].forEach(k=>{$(k).style.display=STORY?'':'none'});  /* 作品ページ専用のボタン */
   const chapIdx=keepChapIdx,y=keepScrollY;
   keepChapIdx=null;keepScrollY=null;
   if(chapIdx!=null){
@@ -1300,7 +1304,7 @@ function chaptersNow(){
   });
 }
 /* 章の編集欄（操作ボタン・章タイトル・本文） */
-function chapEditHTML(c){return `<div class="cedit"><button type="button" class="up" title="ひとつ上へ">↑</button><button type="button" class="dn" title="ひとつ下へ">↓</button><button type="button" class="cdel">この章を削除</button></div><div class="no"></div><label class="lbl">章タイトル</label><input class="ef ct" placeholder="章タイトル（任意）" value="${esc(c.title||'')}"><label class="lbl">本文（1行＝1段落／空行＝区切り線）</label><textarea class="ef cb">${esc((c.paragraphs||[]).map(p=>p===SEP?'':p).join('\n'))}</textarea>`}
+function chapEditHTML(c){return `<div class="cedit"><button type="button" class="up" title="ひとつ上へ">↑</button><button type="button" class="dn" title="ひとつ下へ">↓</button><button type="button" class="ccopy" title="この章をコピー">コピー</button><button type="button" class="cdel">この章を削除</button></div><div class="no"></div><label class="lbl">章タイトル</label><input class="ef ct" placeholder="章タイトル（任意）" value="${esc(c.title||'')}"><label class="lbl">本文（1行＝1段落／空行＝区切り線）</label><textarea class="ef cb">${esc((c.paragraphs||[]).map(p=>p===SEP?'':p).join('\n'))}</textarea>`}
 function renum(){document.querySelectorAll('#prose section.chap').forEach((sec,i)=>{sec.dataset.n=ROMAN[i];const el=sec.querySelector('.no');if(el)el.textContent=ROMAN[i]});pushN()}
 function bindChapterEdit(){
   const prose=$('prose');if(!prose)return;
@@ -1311,6 +1315,7 @@ function bindChapterEdit(){
   prose.querySelectorAll('section.chap').forEach(sec=>{
     sec.querySelector('.up').onclick=()=>moveChap(sec,-1);
     sec.querySelector('.dn').onclick=()=>moveChap(sec,1);
+    sec.querySelector('.ccopy').onclick=()=>copyChapter(sec);
     sec.querySelector('.cdel').onclick=()=>{if(!confirm('この章を削除しますか？'))return;pullN();sec.remove();pushN();renum()};
   });
 }
@@ -1427,21 +1432,28 @@ async function save(){
     saveT=setTimeout(()=>{if(EDIT&&$('est').textContent==='保存完了')$('est').textContent='編集モード — 文言・章タイトル・本文を編集できます'},3000);
   }catch(e){console.error('save failed',e);$('est').textContent='保存できませんでした（'+(e.code||'通信エラー')+'）'}
 }
-/* 本文コピー：章タイトルと本文のみ。空行・文頭一字空けを保つ */
-function formatForCopy(chs){
-  return chs.map(c=>{
-    const body=c.paragraphs.map(p=>{if(p===SEP)return '';const ind=/^[「『（(]/.test(p)?'':'　';return p.split('\n').map((l,i)=>(i===0?ind:'')+l).join('\n')}).join('\n');
-    return (c.title?c.title+'\n\n':'')+body;
-  }).join('\n\n\n');
+/* コピー：「ローマ数字の章番号＋章タイトル」を同じ行に置き、1行空けて本文。段落の文頭は一字空け、空行はそのまま。章と章の間の空行も1行 */
+function chapterCopyText(c,i){
+  const head=(ROMAN[i]||String(i+1))+(c.title?'　'+c.title:'');
+  const body=c.paragraphs.map(p=>{if(p===SEP)return '';const ind=/^[「『（(]/.test(p)?'':'　';return p.split('\n').map((l,k)=>(k===0?ind:'')+l).join('\n')}).join('\n');
+  return body?head+'\n\n'+body:head;
+}
+function formatForCopy(chs){return chs.map(chapterCopyText).join('\n\n')}
+async function copyText(txt,done){
+  try{await navigator.clipboard.writeText(txt)}
+  catch(e){const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove()}
+  $('est').textContent=done;
 }
 async function copyBody(){
   if(!document.getElementById('prose')||!EDIT){$('est').textContent='本文のある作品ページで使用してください';return}
-  const t=((document.querySelector('.portal [data-s="title"], .portal em')||{}).textContent||(STORY&&STORY.title)||'').trim();
-  const en=((document.querySelector('.portal [data-s="en"], .portal .en-line')||{}).textContent||(STORY&&STORY.en)||'').trim();
-  const head=[t,en].filter(Boolean).join('\n');
-  const txt=(head?head+'\n\n':'')+formatForCopy(chaptersNow());
-  try{await navigator.clipboard.writeText(txt);$('est').textContent='本文をコピーしました'}
-  catch(e){const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();$('est').textContent='本文をコピーしました'}
+  await copyText(formatForCopy(chaptersNow()),'本文をコピーしました');
+}
+/* 各章のコピー：その章だけ（章番号・章タイトル・本文）を同じ形式でコピー */
+function copyChapter(sec){
+  const secs=[...document.querySelectorAll('#prose section.chap')];
+  const i=secs.indexOf(sec);if(i<0)return;
+  const c=chaptersNow()[i];if(!c)return;
+  copyText(chapterCopyText(c,i),'この章をコピーしました');
 }
 async function isAdmin(u){if(!db||!u||!u.email)return false;try{return (await db.collection('admins').doc(u.email.toLowerCase()).get()).exists}catch(e){return false}}
 $('bSave').onclick=save;
