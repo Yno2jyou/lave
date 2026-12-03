@@ -1443,9 +1443,13 @@ async function save(){
   }catch(e){console.error('save failed',e);$('est').textContent='保存できませんでした（'+(e.code||'通信エラー')+'）'}
 }
 /* コピー：「ローマ数字の章番号＋章タイトル」を同じ行に置き、1行空けて本文。段落の文頭は一字空け、空行はそのまま。章と章の間の空行も1行 */
+function fullRoman(n){const t=['','Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','Ⅵ','Ⅶ','Ⅷ','Ⅸ','Ⅹ','Ⅺ','Ⅻ'];const k=ROMAN.indexOf(n);if(k>=0&&k<12)return t[k+1];return String(n).replace(/[IVX]/g,ch=>({I:'Ⅰ',V:'Ⅴ',X:'Ⅹ'})[ch])}
+function chapterBodyText(c){
+  return c.paragraphs.map(p=>{if(p===SEP)return '';const ind=/^[「『（(]/.test(p)?'':'　';return p.split('\n').map((l,k)=>(k===0?ind:'')+l).join('\n')}).join('\n');
+}
 function chapterCopyText(c,i){
-  const head=(ROMAN[i]||String(i+1))+(c.title?'　'+c.title:'');
-  const body=c.paragraphs.map(p=>{if(p===SEP)return '';const ind=/^[「『（(]/.test(p)?'':'　';return p.split('\n').map((l,k)=>(k===0?ind:'')+l).join('\n')}).join('\n');
+  const head=fullRoman(ROMAN[i]||String(i+1))+(c.title?'　'+c.title:'');
+  const body=chapterBodyText(c);
   return body?head+'\n\n'+body:head;
 }
 function formatForCopy(chs){return chs.map(chapterCopyText).join('\n\n')}
@@ -1458,12 +1462,12 @@ async function copyBody(){
   if(!document.getElementById('prose')||!EDIT){$('est').textContent='本文のある作品ページで使用してください';return}
   await copyText(formatForCopy(chaptersNow()),'本文をコピーしました');
 }
-/* 各章のコピー：その章だけ（章番号・章タイトル・本文）を同じ形式でコピー */
+/* 各章のコピー：章番号・章タイトルは含めず、本文のみコピー */
 function copyChapter(sec){
   const secs=[...document.querySelectorAll('#prose section.chap')];
   const i=secs.indexOf(sec);if(i<0)return;
   const c=chaptersNow()[i];if(!c)return;
-  copyText(chapterCopyText(c,i),'この章をコピーしました');
+  copyText(chapterBodyText(c),'この章をコピーしました');
 }
 async function isAdmin(u){if(!db||!u||!u.email)return false;try{return (await db.collection('admins').doc(u.email.toLowerCase()).get()).exists}catch(e){return false}}
 $('bSave').onclick=save;
