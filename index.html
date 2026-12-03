@@ -970,7 +970,7 @@ function workInfoOf(s0){
 /* 読書診断とグラデーションバー（THE PALETTE）の表示スイッチ。false で非表示（機能・データ・編集処理は残す）。true で再表示 */
 const SHOW_DIAG_PALETTE=false;
 let TSORT=null;   /* {key, dir}  dir: 1=多い順, -1=少ない順 */
-const SORTS=[['chars','字数','多い','少ない'],['chapters','章数','多い','少ない'],['person','人称','一人称','三人称'],['dlgRatio','比率','会話重視','地の文重視']];
+const SORTS=[['chars','字数','More','Less'],['chapters','章数','More','Fewer'],['person','人称','1st person','3rd person'],['dlgRatio','比率','Dialogue','Narration']];
 const AX={h:{name:'色相',l:'内面',r:'社会',from:'#5f7fa3',to:'#c98a4b'},l:{name:'明度',l:'絶望',r:'希望',from:'#24252c',to:'#f7f1e1'},s:{name:'彩度',l:'現実',r:'幻想',from:'#8c8c8c',to:'#9b5fd0'},t:{name:'色調',l:'抑制',r:'激情',from:'#7d8a93',to:'#b3261e'}};
 const AXK=['h','l','s','t'];
 const DIAG_DEF=[
@@ -1263,7 +1263,7 @@ function render(){
   else{STORY=null;S=[];scenes=[];cur=-1;renderTop()}
   bindEdit();
   $('bWork').style.display=STORY?'none':'';
-  ['bAddCh','bSep','bCopy'].forEach(k=>{$(k).style.display=STORY?'':'none'});  /* 作品ページ専用のボタン */
+  ['bAddCh','bSep','bChap','bCopy'].forEach(k=>{$(k).style.display=STORY?'':'none'});  /* 作品ページ専用のボタン */
   const chapIdx=keepChapIdx,y=keepScrollY;
   keepChapIdx=null;keepScrollY=null;
   if(chapIdx!=null){
@@ -1318,6 +1318,16 @@ function bindChapterEdit(){
     sec.querySelector('.ccopy').onclick=()=>copyChapter(sec);
     sec.querySelector('.cdel').onclick=()=>{if(!confirm('この章を削除しますか？'))return;pullN();sec.remove();pushN();renum()};
   });
+}
+/* 章の移動（↑↓）：大きな章番号は章に付いて動くので、前後で同期する */
+function moveChap(sec,d){
+  const secs=[...document.querySelectorAll('#prose section.chap')];
+  const i=secs.indexOf(sec),j=i+d;
+  if(i<0||j<0||j>=secs.length)return;
+  pullN();
+  if(d<0)secs[j].before(sec);else secs[j].after(sec);
+  pushN();renum();
+  sec.scrollIntoView({behavior:'smooth',block:'center'});
 }
 /* 章の追加：いま画面に映っている章の直下に挿入 */
 function addChapter(){
