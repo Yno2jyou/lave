@@ -567,6 +567,8 @@ html.kbd-lock{scroll-behavior:auto!important}
 .mylib .lib-tools{justify-content:center}
 #libList .lib-item,#libList .lib-empty{margin-left:auto;margin-right:auto;text-align:center}
 #libList .lib-item blockquote{padding-left:0;border-left:0}
+#libList .lib-item blockquote{font-size:clamp(1rem,1.5vw + .6rem,1.2rem);line-height:2.1;letter-spacing:.06em;word-break:auto-phrase;line-break:strict;text-wrap:balance;overflow-wrap:anywhere}
+#libList .lib-item{max-width:34rem}
 #libList .lib-ops{justify-content:center}
 #diagGo{margin-top:.4rem}
 
@@ -1123,6 +1125,27 @@ function libOrderBy(mode){const a=libLoad();
   else a.sort((x,y)=>String(libResolve(x).work).localeCompare(String(libResolve(y).work),'ja')||String(x.at).localeCompare(String(y.at)));
   libSave(a)}
 function libMove(id,d){const a=libLoad();const i=a.findIndex(r=>r.id===id),j=i+d;if(i<0||j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];libSave(a)}
+/* 表示用：句点・読点・意味の区切りで改行を入れて、短い行のリズムで読めるようにする（保存されている本文は変えない） */
+function libPhrase(t){
+  const out=[];let seg=0;
+  const chars=[...String(t)];
+  for(let i=0;i<chars.length;i++){
+    const c=chars[i];out.push(c);
+    if(c==='\n'){seg=0;continue}
+    seg++;
+    const nx=chars[i+1];
+    if(/[。！？!?]/.test(c)){
+      if(nx&&/[。！？!?]/.test(nx))continue;           /* 「。。」「！？」は続けて扱う */
+      if(nx&&/[」』）)”’]/.test(nx))continue;          /* 閉じ括弧の直前では切らない */
+      if(nx&&nx!=='\n'){out.push('\n');seg=0}
+    }else if(/[」』）)”’]/.test(c)&&/[。！？!?]/.test(chars[i-1]||'')){
+      if(nx&&nx!=='\n'&&!/[、。，,とってはがにをでもだなかよねのさ]/.test(nx)){out.push('\n');seg=0}   /* 「…。」と言った のように文が続く場合は切らない */
+    }else if(c==='、'||c==='，'){
+      if(seg>=6&&nx&&nx!=='\n'&&!/[」』）)”’]/.test(nx)){out.push('\n');seg=0}   /* 短すぎる行は作らない */
+    }
+  }
+  return out.join('');
+}
 function libHTML(){
   LIBMEMO={};
   const all=libLoad().map(r=>({...r,...libResolve(r)}));
@@ -1134,7 +1157,7 @@ function libHTML(){
   const a=LIBF?all.filter(r=>r.work===LIBF):all;
   const tools=`<div class="lib-tools"><button type="button" class="sbtn" data-ls="new">新しい順</button><button type="button" class="sbtn" data-ls="old">古い順</button><button type="button" class="sbtn" data-ls="work">作品順</button><select id="libFilter" class="lib-filter" aria-label="作品で絞り込む"><option value="">すべての作品</option>${works.map(w=>`<option value="${esc(w)}"${w===LIBF?' selected':''}>${esc(w)}</option>`).join('')}</select><button type="button" class="sbtn" id="libClear">すべて削除</button></div>`;
   return tools+a.map(r=>{const i=all.indexOf(r);
-    return `<figure class="lib-item"><blockquote>“${esc(r.text)}”</blockquote><figcaption>${esc(r.work)} ／ ${esc(r.chapter)} ／ ${fmtAt(r.at)}</figcaption><div class="lib-ops">${LIBF?'':`<button type="button" class="lib-up" data-lid="${esc(r.id)}" aria-label="ひとつ上へ"${i===0?' disabled':''}>↑</button><button type="button" class="lib-dn" data-lid="${esc(r.id)}" aria-label="ひとつ下へ"${i===all.length-1?' disabled':''}>↓</button>`}<button type="button" class="lib-del" data-lid="${esc(r.id)}">削除</button></div></figure>`}).join('')}
+    return `<figure class="lib-item"><blockquote>“${libPhrase(esc(r.text))}”</blockquote><figcaption>${esc(r.work)} ／ ${esc(r.chapter)} ／ ${fmtAt(r.at)}</figcaption><div class="lib-ops">${LIBF?'':`<button type="button" class="lib-up" data-lid="${esc(r.id)}" aria-label="ひとつ上へ"${i===0?' disabled':''}>↑</button><button type="button" class="lib-dn" data-lid="${esc(r.id)}" aria-label="ひとつ下へ"${i===all.length-1?' disabled':''}>↓</button>`}<button type="button" class="lib-del" data-lid="${esc(r.id)}">削除</button></div></figure>`}).join('')}
 function collectExtra(){
   document.querySelectorAll('.gb-track[data-cw]').forEach(tr=>{const id=tr.dataset.cw;const m=OV.meta[id]||{};OV.meta[id]={...m,colv:2,col:{...(m.col||{}),[tr.dataset.ax]:+tr.dataset.v}}});
   const qs=document.querySelectorAll('.dqt');
