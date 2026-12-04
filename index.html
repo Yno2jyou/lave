@@ -562,10 +562,12 @@ html.kbd-lock{scroll-behavior:auto!important}
 .cedit .ccopy:hover::after,.cedit .ccopy:focus-visible::after{transform:scaleX(1)}
 .lib-filter,.pubsel{border:0!important;border-bottom:1px solid #b8a48e!important;border-radius:0;background:none!important;font-family:'Noto Serif JP',serif;font-weight:300;letter-spacing:.1em;color:var(--slate);padding:.55rem .3rem;min-height:44px}
 .lib-tools{gap:.2rem 1.8rem}
-/* MY LIBRARY：ブロックは中央に配置、引用文などの文章は左揃えのまま */
+/* MY LIBRARY：すべて中央揃え */
 .mylib .eyebrow,.mylib h2{text-align:center}
 .mylib .lib-tools{justify-content:center}
-#libList .lib-item,#libList .lib-empty{margin-left:auto;margin-right:auto;text-align:left}
+#libList .lib-item,#libList .lib-empty{margin-left:auto;margin-right:auto;text-align:center}
+#libList .lib-item blockquote{padding-left:0;border-left:0}
+#libList .lib-ops{justify-content:center}
 #diagGo{margin-top:.4rem}
 
 /* 読書診断：左右に1問ずつ、余白を詰める */
