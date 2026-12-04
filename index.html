@@ -1702,7 +1702,17 @@ $('bChap').onclick=()=>{if(!document.getElementById('prose')){$('est').textConte
 /* 隠し導線：「Y2 ARCHIVE — A COLLECTION」を5回続けて押すと、埋め込んだゲームサイトを全画面で開く */
 (function(){
   var n=0,t=0,box=null;
-  function src(){var raw=atob(document.getElementById('y2GameSrc').textContent.trim());var u=new Uint8Array(raw.length);for(var i=0;i<raw.length;i++)u[i]=raw.charCodeAt(i);return new TextDecoder('utf-8').decode(u)}
+  /* サイトに入った時点で、この端末用の名前 GUEST:＋ランダム英数字5桁 を作って保存する */
+  function gname(){var k='y2_guest_name',v='';try{v=localStorage.getItem(k)||''}catch(e){}
+    if(!/^GUEST:[A-Z0-9]{5}$/.test(v)){var c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',a=new Uint8Array(5);(window.crypto||{getRandomValues:function(x){for(var i=0;i<x.length;i++)x[i]=Math.random()*256}}).getRandomValues(a);v='GUEST:';for(var i=0;i<5;i++)v+=c[a[i]%c.length];try{localStorage.setItem(k,v)}catch(e){}}
+    return v}
+  gname();
+  function src(){var raw=atob(document.getElementById('y2GameSrc').textContent.trim());var u=new Uint8Array(raw.length);for(var i=0;i<raw.length;i++)u[i]=raw.charCodeAt(i);var html=new TextDecoder('utf-8').decode(u);
+    /* 閲覧サイト内ではログイン不要：保存先を専用接頭辞で分け、サイト側が作った GUEST:xxxxx のローカルアカウントで自動ログイン */
+    var shim='<script>(function(){try{var P="y2g:";function mk(st){return{getItem:function(k){var v=st.getItem(P+k);return v===null?null:v},setItem:function(k,v){st.setItem(P+k,String(v))},removeItem:function(k){st.removeItem(P+k)},key:function(i){var a=[];for(var j=0;j<st.length;j++){var q=st.key(j);if(q&&q.indexOf(P)===0)a.push(q.slice(P.length))}return i<a.length?a[i]:null},get length(){var n=0;for(var j=0;j<st.length;j++){var q=st.key(j);if(q&&q.indexOf(P)===0)n++}return n},clear:function(){var a=[];for(var j=0;j<st.length;j++){var q=st.key(j);if(q&&q.indexOf(P)===0)a.push(q)}a.forEach(function(q){st.removeItem(q)})}}}var L=mk(window.localStorage),S=mk(window.sessionStorage);Object.defineProperty(window,"localStorage",{configurable:true,get:function(){return L}});Object.defineProperty(window,"sessionStorage",{configurable:true,get:function(){return S}});var N=NAME_PLACEHOLDER,K=N.toLowerCase(),T="local_y2archive_"+K.replace(/[^a-z0-9]/g,""),U={};try{U=JSON.parse(L.getItem("prime_users")||"{}")}catch(e){}if(!U[K]){U[K]={hash:"",hashes:[],token:T,data:{name:N,towerBest:0,nmBest:0,theme:"light",mine:{1:[],2:[],3:[],4:[],5:[]},ts:Date.now()}};L.setItem("prime_users",JSON.stringify(U))}L.setItem("prime_token",U[K].token||T);L.setItem("prime_uid",K);S.setItem("prime_sess","1");}catch(e){}})();<\/script><style>#topLogout,#authLogout,#authDelete{display:none!important}#who{pointer-events:none!important}</style>';
+    html=html.replace('<head>','<head>'+shim.replace('NAME_PLACEHOLDER',JSON.stringify(gname())));
+    html=html.replace('function applyUpdate(){','function applyUpdate(){return;');
+    return html}
   function close(fromPop){if(!box)return;box.remove();box=null;document.documentElement.style.overflow='';if(!fromPop&&history.state&&history.state.y2game)history.back()}
   function open(){
     if(box)return;
