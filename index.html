@@ -716,6 +716,7 @@ let S=[
 let cv=null;
 const esc=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const nl=v=>esc(v).replace(/\n/g,'<br>');
+const readTxt=el=>el.innerText.replace(/\u00a0/g,' ').replace(/\n+$/,'').trim();
 const RC_DEF=`<b>A.P.C<\/b>渋谷区宇田川町15-1 パルコ2F<hr>2021/02/13（土）12:59<br>COTON MILITAIRE LAVE<br>単価 ¥55,000<hr>決済 クレジット`;
 let scenes=[],cur=-1;
 function buildScenes(){
@@ -910,7 +911,7 @@ function renderStory(id){
   scn=scn.map((s,k)=>({...s,k:'Chapter '+ROMAN[k],c:chs[k].title||s.c,n:ROMAN[k]}));
   S=scn;gi=S.map((_,i)=>i);
   const header=isG?DATA.orig.header:
-    `<header class="portal" id="top"><h1><em data-s="title">${esc(base.title)}</em><span class="en-line" data-s="en">${esc(base.en)}</span></h1><p class="abs" data-s="summary">${esc(base.summary)}</p><button class="enter" type="button" onclick="document.getElementById('read').scrollIntoView()">Enter the Story</button></header>`;
+    `<header class="portal" id="top"><h1><em data-s="title">${nl(base.title)}</em><span class="en-line" data-s="en">${esc(base.en)}</span></h1><p class="abs" data-s="summary">${esc(base.summary)}</p><button class="enter" type="button" onclick="document.getElementById('read').scrollIntoView()">Enter the Story</button></header>`;
   let body;
   if(EDIT){body=chs.map(c=>`<section class="chap">${chapEditHTML(c)}</section>`).join('')}
   else if(isG&&!(OV.stories[id]&&OV.stories[id].chapters)){body=oldG?oldChaptersHTML(RAW.chapters):DATA.orig.prose}
@@ -927,7 +928,7 @@ function renderStory(id){
   $('cpClose').onclick=()=>$('chapPanel').classList.remove('open');
   $('chapPanel').onclick=e=>{if(e.target.id==='chapPanel')$('chapPanel').classList.remove('open')};
   if(isG){const p=root.querySelector('.portal');const m=OV.meta[id]||{};
-    if(m.title)p.querySelector('em').textContent=m.title;else if(RAW.title)p.querySelector('h1').innerHTML=RAW.title;
+    if(m.title)p.querySelector('em').innerHTML=nl(m.title);else if(RAW.title)p.querySelector('h1').innerHTML=RAW.title;
     if(m.summary)p.querySelector('.abs').textContent=m.summary;else if(RAW.abstract)p.querySelector('.abs').innerHTML=RAW.abstract;}
   prose=$('prose');cv=$('canvas');gr=$('grid');
   if(!EDIT)phraseProse(prose);
@@ -1269,7 +1270,7 @@ function renderTop(){
   const vis=sortedVis(all);
   const lis=vis.map((s0,k)=>{const s=storyOf(s0);let info;try{info=wStats(s0)}catch(e){info={n:0,chars:0,min:0}}const m=OV.meta[s0.id]||{};const A=EDIT?'div':'a';const H=EDIT?'':` href="#${s0.id}"`;
     const ctl=EDIT?`<div class="wctl"><button type="button" class="wup" data-id="${s0.id}" title="ひとつ上へ" aria-label="ひとつ上へ"${(k===0||TSORT)?' disabled':''}>↑</button><button type="button" class="wdn" data-id="${s0.id}" title="ひとつ下へ" aria-label="ひとつ下へ"${(k===vis.length-1||TSORT)?' disabled':''}>↓</button><select class="pubsel" data-id="${s0.id}"><option value="pub"${m.hidden?'':' selected'}>公開</option><option value="hid"${m.hidden?' selected':''}>非公開</option></select><button type="button" class="wdel" data-id="${s0.id}">作品を削除</button></div>`:'';
-    return `<li style="order:${k}" class="${k%2?'r':''}${m.hidden?' hid':''}" data-w-id="${s0.id}"><span class="wm-no" aria-hidden="true">${ROMAN[k]||''}</span><${A}${H}><span class="no">${k+1}</span><div><h3><span data-w="title">${esc(s.title)}</span></h3><div class="sub" data-w="en">${esc(s.en)}</div><p data-w="summary">${esc(s.summary)}</p><div class="tag" data-w="tag">${esc(s.tag)}</div>${info.chars?`<div class="wmeta">全${info.n}章 ／ 約${info.chars.toLocaleString('ja-JP')}字 ／ 読了 約${info.min}分</div>`:''}</div></${A}>${ctl}</li>`;
+    return `<li style="order:${k}" class="${k%2?'r':''}${m.hidden?' hid':''}" data-w-id="${s0.id}"><span class="wm-no" aria-hidden="true">${ROMAN[k]||''}</span><${A}${H}><span class="no">${k+1}</span><div><h3><span data-w="title">${nl(s.title)}</span></h3><div class="sub" data-w="en">${esc(s.en)}</div><p data-w="summary">${esc(s.summary)}</p><div class="tag" data-w="tag">${esc(s.tag)}</div>${info.chars?`<div class="wmeta">全${info.n}章 ／ 約${info.chars.toLocaleString('ja-JP')}字 ／ 読了 約${info.min}分</div>`:''}</div></${A}>${ctl}</li>`;
   });
   const sortBtns=SORTS.map(([k,l,a,b])=>{const on=TSORT&&TSORT.key===k;const pa=!!(on&&TSORT.dir>0),pb=!!(on&&TSORT.dir<0);return `<div class="sgrp" role="group" aria-label="${l}で並べ替え"><b>${l}</b><button type="button" class="sside${pa?' a':''}" data-sk="${k}" data-sd="1" aria-pressed="${pa}">${a}</button><button type="button" class="sside${pb?' a':''}" data-sk="${k}" data-sd="-1" aria-pressed="${pb}">${b}</button></div>`}).join('');
   root.innerHTML=`<header class="hero" id="top"><div class="hero-in">
@@ -1386,6 +1387,8 @@ function bindEdit(){
   if(!EDIT)return;
   const sel=STORY&&document.getElementById('prose')?'.portal [data-s],.canvas .big,.door .big':'[data-e],[data-w]';
   document.querySelectorAll(sel).forEach(el=>{el.setAttribute('contenteditable','true');el.spellcheck=false});
+  /* 作品タイトルは Enter で改行できる（保存時に改行を保持） */
+  document.querySelectorAll('.portal [data-s="title"],[data-w="title"]').forEach(el=>el.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();document.execCommand('insertLineBreak')}}));
   /* 大きな章番号は全角2文字まで表示（入力は自由、離れたときに2文字に整える） */
   document.querySelectorAll('.canvas .big,.door .big').forEach(el=>{el.onblur=()=>{el.textContent=el.textContent.trim().slice(0,2)}});
 }
@@ -1463,7 +1466,7 @@ function collect(){
     OV.stories[id]={chapters:chaptersNow()};
     const m={...(OV.meta[id]||{})};
     const t=document.querySelector('[data-s="title"]'),s=document.querySelector('[data-s="summary"]');
-    if(t)m.title=t.textContent.trim();
+    if(t)m.title=readTxt(t);
     if(s)m.summary=s.textContent.trim();
     const en=document.querySelector('[data-s="en"]');if(en)m.en=en.textContent.trim();
     OV.meta[id]=m;
@@ -1471,7 +1474,7 @@ function collect(){
     OV.top={eyebrow:document.querySelector('[data-e="eyebrow"]').textContent.trim(),title:document.querySelector('[data-e="title"]').textContent.trim(),
       en:document.querySelector('[data-e="en"]').textContent.trim()};
     document.querySelectorAll('[data-w-id]').forEach(li=>{const id=li.dataset.wId;const m={...(OV.meta[id]||{})};
-      li.querySelectorAll('[data-w]').forEach(el=>m[el.dataset.w]=el.textContent.trim());OV.meta[id]=m});
+      li.querySelectorAll('[data-w]').forEach(el=>m[el.dataset.w]=el.dataset.w==='title'?readTxt(el):el.textContent.trim());OV.meta[id]=m});
   }
 }
 let saveT=null;
