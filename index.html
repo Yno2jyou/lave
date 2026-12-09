@@ -1387,8 +1387,8 @@ function bindEdit(){
   if(!EDIT)return;
   const sel=STORY&&document.getElementById('prose')?'.portal [data-s],.canvas .big,.door .big':'[data-e],[data-w]';
   document.querySelectorAll(sel).forEach(el=>{el.setAttribute('contenteditable','true');el.spellcheck=false});
-  /* 作品タイトルは Enter で改行できる（保存時に改行を保持） */
-  document.querySelectorAll('.portal [data-s="title"],[data-w="title"]').forEach(el=>el.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();document.execCommand('insertLineBreak')}}));
+  /* 作品タイトル：Shift+Enter で改行。Enter は改行しない（変換確定の Enter を誤爆させない） */
+  document.querySelectorAll('.portal [data-s="title"],[data-w="title"]').forEach(el=>el.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229||e.key!=='Enter')return;e.preventDefault();if(e.shiftKey)document.execCommand('insertLineBreak')}));
   /* 大きな章番号は全角2文字まで表示（入力は自由、離れたときに2文字に整える） */
   document.querySelectorAll('.canvas .big,.door .big').forEach(el=>{el.onblur=()=>{el.textContent=el.textContent.trim().slice(0,2)}});
 }
