@@ -1272,8 +1272,8 @@ function renderTop(){
   const all=DATA.stories.filter(isVisible);
   const vis=sortedVis(all);
   const lis=vis.map((s0,k)=>{const s=storyOf(s0);let info;try{info=wStats(s0)}catch(e){info={n:0,chars:0,min:0}}const m=OV.meta[s0.id]||{};const A=EDIT?'div':'a';const H=EDIT?'':` href="#${s0.id}"`;
-    const ctl=EDIT?`<div class="wctl"><button type="button" class="wup" data-id="${s0.id}" title="ひとつ上へ" aria-label="ひとつ上へ"${(k===0||TSORT)?' disabled':''}>↑</button><button type="button" class="wdn" data-id="${s0.id}" title="ひとつ下へ" aria-label="ひとつ下へ"${(k===vis.length-1||TSORT)?' disabled':''}>↓</button><select class="pubsel" data-id="${s0.id}"><option value="pub"${m.hidden?'':' selected'}>公開</option><option value="hid"${m.hidden?' selected':''}>非公開</option></select><button type="button" class="wdel" data-id="${s0.id}">作品を削除</button></div>`:'';
-    return `<li style="order:${k}" class="${k%2?'r':''}${m.hidden&&EDIT?' hid':''}" data-w-id="${s0.id}"><span class="wm-no" aria-hidden="true">${ROMAN[k]||''}</span><${A}${H}><span class="no">${k+1}</span><div>${SECRET_OPEN&&!EDIT&&m.hidden?'<div class="sec-tag">隠し作品</div>':''}<h3><span data-w="title">${nl(s.title)}</span></h3><div class="sub" data-w="en">${esc(s.en)}</div><p data-w="summary">${esc(s.summary)}</p><div class="tag" data-w="tag">${esc(s.tag)}</div>${info.chars?`<div class="wmeta">全${info.n}章 ／ 約${info.chars.toLocaleString('ja-JP')}字 ／ 読了 約${info.min}分</div>`:''}</div></${A}>${ctl}</li>`;
+    const ctl=EDIT?`<div class="wctl"><button type="button" class="wup" data-id="${s0.id}" title="ひとつ上へ" aria-label="ひとつ上へ"${(k===0||TSORT)?' disabled':''}>↑</button><button type="button" class="wdn" data-id="${s0.id}" title="ひとつ下へ" aria-label="ひとつ下へ"${(k===vis.length-1||TSORT)?' disabled':''}>↓</button><select class="pubsel" data-id="${s0.id}"><option value="pub"${!m.hidden&&!m.secret?' selected':''}>公開</option><option value="sec"${m.secret&&!m.hidden?' selected':''}>隠し作品</option><option value="hid"${m.hidden?' selected':''}>非公開</option></select><button type="button" class="wdel" data-id="${s0.id}">作品を削除</button></div>`:'';
+    return `<li style="order:${k}" class="${k%2?'r':''}${m.hidden&&EDIT?' hid':''}" data-w-id="${s0.id}"><span class="wm-no" aria-hidden="true">${ROMAN[k]||''}</span><${A}${H}><span class="no">${k+1}</span><div>${SECRET_OPEN&&!EDIT&&m.secret&&!m.hidden?'<div class="sec-tag">隠し作品</div>':''}<h3><span data-w="title">${nl(s.title)}</span></h3><div class="sub" data-w="en">${esc(s.en)}</div><p data-w="summary">${esc(s.summary)}</p><div class="tag" data-w="tag">${esc(s.tag)}</div>${info.chars?`<div class="wmeta">全${info.n}章 ／ 約${info.chars.toLocaleString('ja-JP')}字 ／ 読了 約${info.min}分</div>`:''}</div></${A}>${ctl}</li>`;
   });
   const sortBtns=SORTS.map(([k,l,a,b])=>{const on=TSORT&&TSORT.key===k;const pa=!!(on&&TSORT.dir>0),pb=!!(on&&TSORT.dir<0);return `<div class="sgrp" role="group" aria-label="${l}で並べ替え"><b>${l}</b><button type="button" class="sside${pa?' a':''}" data-sk="${k}" data-sd="1" aria-pressed="${pa}">${a}</button><button type="button" class="sside${pb?' a':''}" data-sk="${k}" data-sd="-1" aria-pressed="${pb}">${b}</button></div>`}).join('');
   root.innerHTML=`<header class="hero" id="top"><div class="hero-in">
@@ -1319,7 +1319,7 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* 公開状態・削除（管理画面のみで操作） */
 /* 隠し作品：「収録作品」を5回タップすると解錠の準備。続けて「ENTER THE ARCHIVE」を押すと、この閲覧中だけ隠し作品が見えるようになる（再読み込みで戻る） */
 let SECRET_ARMED=false,SECRET_OPEN=false,SEC_N=0,SEC_T=0;
-const isVisible=s=>{const m=OV.meta[s.id]||{};return !m.deleted&&(EDIT||SECRET_OPEN||!m.hidden)};
+const isVisible=s=>{const m=OV.meta[s.id]||{};return !m.deleted&&(EDIT||(!m.hidden&&(!m.secret||SECRET_OPEN)))};
 /* 掲載順：OV.order（作品IDの並び）に従って DATA.stories を並べ替える */
 function applyOrder(){const o=OV.order||[];const r=id=>{const i=o.indexOf(id);return i<0?1e9:i};
   DATA.stories=DATA.stories.map((x,i)=>[x,i]).sort((a,b)=>(r(a[0].id)-r(b[0].id))||(a[1]-b[1])).map(x=>x[0])}
@@ -1348,7 +1348,7 @@ function bindWorkControls(){
     location.hash='#'+li.dataset.wId;
   }));
   document.querySelectorAll('.pubsel').forEach(sel=>sel.onchange=()=>{
-    OV.meta[sel.dataset.id]={...(OV.meta[sel.dataset.id]||{}),hidden:sel.value==='hid'};
+    OV.meta[sel.dataset.id]={...(OV.meta[sel.dataset.id]||{}),hidden:sel.value==='hid',secret:sel.value==='sec'};
     $('est').textContent='公開状態を変更しました（保存で確定）';
   });
   document.querySelectorAll('.wdel').forEach(b=>b.onclick=()=>{
