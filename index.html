@@ -639,6 +639,9 @@ html.kbd-lock{scroll-behavior:auto!important}
 @media(hover:hover){.sside:hover{color:var(--ink)}.sside:hover::after{transform:scaleX(1);opacity:.25}}
 .sside.a,.sside.a:hover,.sside.a:focus-visible{color:var(--bronze)}
 .sside.a::after,.sside.a:hover::after{transform:scaleX(1);opacity:1}
+/* 隠し作品（閲覧中のみ表示）・管理の章メタ */
+.sec-tag{font-family:'Inter','Noto Serif JP',sans-serif;font-size:10px;letter-spacing:.3em;text-transform:uppercase;color:var(--bronze);margin-bottom:.4rem}
+.cmeta.ed{margin:.2rem 0 .9rem}
 </style>
 <!-- favicon（各機種対応）。ファイルはサイトのルート直下に置く -->
 <link rel="icon" href="favicon.ico" sizes="48x48">
@@ -937,7 +940,7 @@ function renderStory(id){
   buildScenes();buildGallery();watchProse();
   if(!EDIT&&!pic)addChapMeta();
   cur=-1;setScene(0);onScroll();
-  if(EDIT){renum();bindChapterEdit();const ar=document.createElement('div');ar.className='addch-row';ar.style.cssText='text-align:center;padding:2rem 0';ar.innerHTML='<button type="button" id="addChBtn" style="border:1px dashed #8B5E3C;background:#fff;padding:.6rem 1.2rem;font-size:13px;letter-spacing:.15em">+ 章を追加</button>';$('prose').after(ar);$('addChBtn').onclick=addChapter;}
+  if(EDIT){renum();bindChapterEdit();refreshEditMeta();const ar=document.createElement('div');ar.className='addch-row';ar.style.cssText='text-align:center;padding:2rem 0';ar.innerHTML='<button type="button" id="addChBtn" style="border:1px dashed #8B5E3C;background:#fff;padding:.6rem 1.2rem;font-size:13px;letter-spacing:.15em">+ 章を追加</button>';$('prose').after(ar);$('addChBtn').onclick=addChapter;}
 }
 /* ---------- 各章の見出し下に、文字数と読了目安を表示（絵本は除く） ---------- */
 const chapMetaText=n=>`約${n.toLocaleString('ja-JP')}字 ／ 読了 約${Math.max(1,Math.round(n/500))}分`;
@@ -1270,7 +1273,7 @@ function renderTop(){
   const vis=sortedVis(all);
   const lis=vis.map((s0,k)=>{const s=storyOf(s0);let info;try{info=wStats(s0)}catch(e){info={n:0,chars:0,min:0}}const m=OV.meta[s0.id]||{};const A=EDIT?'div':'a';const H=EDIT?'':` href="#${s0.id}"`;
     const ctl=EDIT?`<div class="wctl"><button type="button" class="wup" data-id="${s0.id}" title="ひとつ上へ" aria-label="ひとつ上へ"${(k===0||TSORT)?' disabled':''}>↑</button><button type="button" class="wdn" data-id="${s0.id}" title="ひとつ下へ" aria-label="ひとつ下へ"${(k===vis.length-1||TSORT)?' disabled':''}>↓</button><select class="pubsel" data-id="${s0.id}"><option value="pub"${m.hidden?'':' selected'}>公開</option><option value="hid"${m.hidden?' selected':''}>非公開</option></select><button type="button" class="wdel" data-id="${s0.id}">作品を削除</button></div>`:'';
-    return `<li style="order:${k}" class="${k%2?'r':''}${m.hidden?' hid':''}" data-w-id="${s0.id}"><span class="wm-no" aria-hidden="true">${ROMAN[k]||''}</span><${A}${H}><span class="no">${k+1}</span><div><h3><span data-w="title">${nl(s.title)}</span></h3><div class="sub" data-w="en">${esc(s.en)}</div><p data-w="summary">${esc(s.summary)}</p><div class="tag" data-w="tag">${esc(s.tag)}</div>${info.chars?`<div class="wmeta">全${info.n}章 ／ 約${info.chars.toLocaleString('ja-JP')}字 ／ 読了 約${info.min}分</div>`:''}</div></${A}>${ctl}</li>`;
+    return `<li style="order:${k}" class="${k%2?'r':''}${m.hidden&&EDIT?' hid':''}" data-w-id="${s0.id}"><span class="wm-no" aria-hidden="true">${ROMAN[k]||''}</span><${A}${H}><span class="no">${k+1}</span><div>${SECRET_OPEN&&!EDIT&&m.hidden?'<div class="sec-tag">隠し作品</div>':''}<h3><span data-w="title">${nl(s.title)}</span></h3><div class="sub" data-w="en">${esc(s.en)}</div><p data-w="summary">${esc(s.summary)}</p><div class="tag" data-w="tag">${esc(s.tag)}</div>${info.chars?`<div class="wmeta">全${info.n}章 ／ 約${info.chars.toLocaleString('ja-JP')}字 ／ 読了 約${info.min}分</div>`:''}</div></${A}>${ctl}</li>`;
   });
   const sortBtns=SORTS.map(([k,l,a,b])=>{const on=TSORT&&TSORT.key===k;const pa=!!(on&&TSORT.dir>0),pb=!!(on&&TSORT.dir<0);return `<div class="sgrp" role="group" aria-label="${l}で並べ替え"><b>${l}</b><button type="button" class="sside${pa?' a':''}" data-sk="${k}" data-sd="1" aria-pressed="${pa}">${a}</button><button type="button" class="sside${pb?' a':''}" data-sk="${k}" data-sd="-1" aria-pressed="${pb}">${b}</button></div>`}).join('');
   root.innerHTML=`<header class="hero" id="top"><div class="hero-in">
@@ -1278,14 +1281,15 @@ function renderTop(){
     <div class="jp-t" data-e="title">${esc(t.title)}</div>
     <h1 data-e="en">${esc(t.en)}</h1>
     <button class="enter" type="button" id="enterBtn">ENTER THE ARCHIVE</button></div></header>
-  <section class="constel" id="gallery"><div class="eyebrow">THE CONSTELLATION</div><h2>収録作品</h2>
+  <section class="constel" id="gallery"><div class="eyebrow">THE CONSTELLATION</div><h2 id="constelH">収録作品</h2>
     <div class="sortbar" role="group" aria-label="並べ替え">${sortBtns}</div>
     <div class="works" id="works"></div></section>
   ${SHOW_DIAG_PALETTE?`<section class="dg" id="diag">${diagHTML()}</section>`:''}
   <section class="mylib" id="library"><div class="eyebrow">MY LIBRARY</div><h2>My library</h2><div id="libList">${libHTML()}</div></section>`;
   $('works').innerHTML='<ol class="wcol">'+lis.join('')+'</ol>';
+  if(!EDIT){const h=$('constelH');h.style.userSelect='none';h.onclick=()=>{const now=Date.now();if(now-SEC_T>1500)SEC_N=0;SEC_T=now;if(++SEC_N>=5){SEC_N=0;SECRET_ARMED=true}}}
   if(EDIT)bindWorkControls();
-  $('enterBtn').onclick=()=>$('gallery').scrollIntoView();
+  $('enterBtn').onclick=()=>{if(SECRET_ARMED&&!SECRET_OPEN){SECRET_ARMED=false;SECRET_OPEN=true;keepScrollY=window.scrollY;render()}requestAnimationFrame(()=>$('gallery').scrollIntoView())};
   root.querySelectorAll('.sside[data-sk]').forEach(b=>b.onclick=()=>{const k=b.dataset.sk,d=+b.dataset.sd;TSORT=(TSORT&&TSORT.key===k&&TSORT.dir===d)?null:{key:k,dir:d};keepScrollY=window.scrollY;render();if(TSORT)ensureStats().then(ch=>{if(ch&&TSORT&&!STORY){keepScrollY=window.scrollY;render()}})});
   const dgo=$('diagGo');if(dgo)dgo.onclick=diagnose;
   const rr=()=>{keepScrollY=window.scrollY;render()};
@@ -1313,7 +1317,9 @@ function renderTop(){
 }
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* 公開状態・削除（管理画面のみで操作） */
-const isVisible=s=>{const m=OV.meta[s.id]||{};return !m.deleted&&(EDIT||!m.hidden)};
+/* 隠し作品：「収録作品」を5回タップすると解錠の準備。続けて「ENTER THE ARCHIVE」を押すと、この閲覧中だけ隠し作品が見えるようになる（再読み込みで戻る） */
+let SECRET_ARMED=false,SECRET_OPEN=false,SEC_N=0,SEC_T=0;
+const isVisible=s=>{const m=OV.meta[s.id]||{};return !m.deleted&&(EDIT||SECRET_OPEN||!m.hidden)};
 /* 掲載順：OV.order（作品IDの並び）に従って DATA.stories を並べ替える */
 function applyOrder(){const o=OV.order||[];const r=id=>{const i=o.indexOf(id);return i<0?1e9:i};
   DATA.stories=DATA.stories.map((x,i)=>[x,i]).sort((a,b)=>(r(a[0].id)-r(b[0].id))||(a[1]-b[1])).map(x=>x[0])}
@@ -1380,6 +1386,15 @@ function render(){
   }
 }
 /* ---------- 管理（編集モード） ---------- */
+/* 管理：章ごとの文字数・読了目安（本文を書き換えると、その章の表示もすぐ更新） */
+function editMeta(sec){
+  if(!sec)return;const ta=sec.querySelector('textarea.cb');if(!ta)return;
+  let d=sec.querySelector('.cmeta.ed');
+  if(!d){d=document.createElement('div');d.className='cmeta ed';const lab=ta.previousElementSibling;(lab&&lab.tagName==='LABEL'?lab:ta).before(d)}
+  const n=ta.value.replace(/\s/g,'').length;
+  d.textContent=n?chapMetaText(n):'本文はまだありません';
+}
+function refreshEditMeta(){document.querySelectorAll('#prose section.chap').forEach(editMeta)}
 function bindEdit(){
   document.body.classList.toggle('editing',EDIT);
   $('editor').style.display=EDIT?'flex':'none';
@@ -1412,7 +1427,7 @@ function bindChapterEdit(){
   const prose=$('prose');if(!prose)return;
   requestAnimationFrame(()=>prose.querySelectorAll('textarea.cb').forEach(fitTA));
   prose.oninput=e=>{const t=e.target;if(!t||!t.matches)return;
-    if(t.matches('textarea.cb'))fitTA(t);
+    if(t.matches('textarea.cb')){fitTA(t);editMeta(t.closest('section.chap'))}
     };
   prose.querySelectorAll('section.chap').forEach(sec=>{
     sec.querySelector('.up').onclick=()=>moveChap(sec,-1);
@@ -1441,7 +1456,7 @@ function addChapter(){
   if(secs.length){const cur=secs[Math.min(chapterIndex(),secs.length-1)];cur.after(sec)}else prose.appendChild(sec);
   const pos=[...prose.querySelectorAll('section.chap')].indexOf(sec);
   sec.dataset.n=ROMAN[pos]?ROMAN[pos].slice(0,2):'';
-  pushN();renum();bindChapterEdit();
+  pushN();renum();bindChapterEdit();refreshEditMeta();
   sec.scrollIntoView({behavior:'smooth',block:'center'});sec.querySelector('.ct').focus({preventScroll:true});
 }
 /* 作品追加：新しい作品を一覧の末尾に作成し、その作品ページを開く */
