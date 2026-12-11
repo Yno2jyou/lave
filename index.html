@@ -1292,8 +1292,10 @@ function startIntro(){const h=document.querySelector('.hero.intro-on.intro-pause
 function endIntro(){INTRO_DONE=true;if(PENDING_RENDER){PENDING_RENDER=false;render()}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)startIntro()});
 function renderTop(){
+  if(!EDIT&&!STORY&&INTRO_STARTED&&!INTRO_DONE&&document.querySelector('#root .hero.intro-on'))return;
   const t=topD();root=$('root');
-  const playIntro=!EDIT&&!INTRO_STARTED&&!!t.epigraph;if(playIntro)INTRO_STARTED=true;
+  const NAV_T=((performance.getEntriesByType&&performance.getEntriesByType('navigation')[0])||{}).type;
+  const playIntro=!EDIT&&!INTRO_STARTED&&!!t.epigraph&&NAV_T!=='back_forward';if(playIntro)INTRO_STARTED=true;
   const epiLs=String(t.epigraph||'').split('\n').filter(l=>l.trim());const IL=epiLs.length;
   const IOUT=Math.max(0,(Math.ceil(IL/2)-1)*1.5)+3,ITIN=IOUT+1.2;
   const all=DATA.stories.filter(isVisible);
