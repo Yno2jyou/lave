@@ -659,6 +659,7 @@ html.kbd-lock{scroll-behavior:auto!important}
 .intro-epi .il,.epi p{font-family:'Shippori Mincho','Noto Serif JP',serif;font-weight:500;font-size:min(2.4vw,1.9rem);line-height:2.2;letter-spacing:.08em;color:var(--umber);text-shadow:0 0 18px rgba(253,252,248,.9);margin:0}
 .epi p{white-space:nowrap;text-align:center}
 .intro-on .hero-in>*{animation:rise 1.8s cubic-bezier(.2,.7,.2,1) var(--tin) both}
+.intro-paused .intro-epi,.intro-paused .intro-epi *,.intro-paused .hero-in>*{animation-play-state:paused!important}
 @media(prefers-reduced-motion:reduce){.intro-epi{display:none}.intro-on .hero-in>*{animation:none!important}}
 </style>
 <!-- favicon（各機種対応）。ファイルはサイトのルート直下に置く -->
@@ -906,7 +907,7 @@ let HBASE={};           /* 取得時点の公開状態（変更があった作�
 const normChs=chs=>JSON.stringify((chs||[]).map((c,i)=>({t:c.title||'',p:(c.paragraphs||[]).map(x=>String(x).trim()).filter(Boolean),n:(c.n&&c.n!==ROMAN[i])?c.n:''})));
 const sid=()=>(location.hash.match(/^#(s[0-9a-z]+)$/i)||[])[1];
 const EPI_DEF='「天使たちは若くして死んだ」\n　と神は告げた。\n「なら、死んだ天使たちは何処へ行くのだろう」\n　迷える魂たちは尋ねた。\n「そんなの知らねえさ」\n　天国のペンキ塗りは言った。\n「俺にできるのは、ただ天国の壁をいつまでも白くしておくことだけだ」';
-let INTRO_PLAYED=false;
+let INTRO_STARTED=false,INTRO_DONE=false,INTRO_T=null,PENDING_RENDER=false;
 function topD(){const e=OV.top.eyebrow;return{eyebrow:(e&&!/SYNAPTIC/.test(e))?e:'Y2 ARCHIVE — A COLLECTION',title:OV.top.title||'夭折した天使たちへ',en:OV.top.en||'To the Angels Gone Too Soon.',abstract:OV.top.abstract||'名前も顔も知らない誰かを思う、短編と長編の閲覧アーカイブ。',epigraph:OV.top.epigraph!=null?OV.top.epigraph:EPI_DEF}}
 const metaOf=s0=>({...s0,...(OV.meta[s0.id]||{})});
 const storyOf=s0=>{const m=metaOf(s0);const o=OV.stories[s0.id];return o&&o.chapters?{...m,chapters:o.chapters}:m};
@@ -1287,10 +1288,14 @@ document.addEventListener('selectionchange',()=>{
 window.addEventListener('resize',()=>{clearTimeout(selT);selT=setTimeout(onSel,200)});
 document.addEventListener('keyup',()=>setTimeout(onSel,0));
 addEventListener('scroll',()=>{if(selBtn)hideSel()},{passive:true});
+function startIntro(){const h=document.querySelector('.hero.intro-on.intro-paused');if(!h)return;h.classList.remove('intro-paused');clearTimeout(INTRO_T);INTRO_T=setTimeout(endIntro,+h.dataset.total||0)}
+function endIntro(){INTRO_DONE=true;if(PENDING_RENDER){PENDING_RENDER=false;render()}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)startIntro()});
 function renderTop(){
   const t=topD();root=$('root');
-  const playIntro=!EDIT&&!INTRO_PLAYED&&!!t.epigraph;if(playIntro)INTRO_PLAYED=true;
+  const playIntro=!EDIT&&!INTRO_STARTED&&!!t.epigraph;if(playIntro)INTRO_STARTED=true;
   const epiLs=String(t.epigraph||'').split('\n').filter(l=>l.trim());const IL=epiLs.length;
+  const IOUT=Math.max(0,(Math.ceil(IL/2)-1)*1.5)+3,ITIN=IOUT+1.2;
   const all=DATA.stories.filter(isVisible);
   const vis=sortedVis(all);
   const lis=vis.map((s0,k)=>{const s=storyOf(s0);let info;try{info=wStats(s0)}catch(e){info={n:0,chars:0,min:0}}const m=OV.meta[s0.id]||{};const A=EDIT?'div':'a';const H=EDIT?'':` href="#${s0.id}"`;
@@ -1298,7 +1303,7 @@ function renderTop(){
     return `<li style="order:${k}" class="${k%2?'r':''}${m.hidden&&EDIT?' hid':''}" data-w-id="${s0.id}"><span class="wm-no" aria-hidden="true">${ROMAN[k]||''}</span><${A}${H}><span class="no">${k+1}</span><div>${SECRET_OPEN&&!EDIT&&m.secret&&!m.hidden?'<div class="sec-tag">隠し作品</div>':''}<h3><span data-w="title">${nl(s.title)}</span></h3><div class="sub" data-w="en">${esc(s.en)}</div><p data-w="summary">${esc(s.summary)}</p><div class="tag" data-w="tag">${esc(s.tag)}</div>${info.chars?`<div class="wmeta">全${info.n}章 ／ 約${info.chars.toLocaleString('ja-JP')}字 ／ 読了 約${info.min}分</div>`:''}</div></${A}>${ctl}</li>`;
   });
   const sortBtns=SORTS.map(([k,l,a,b])=>{const on=TSORT&&TSORT.key===k;const pa=!!(on&&TSORT.dir>0),pb=!!(on&&TSORT.dir<0);return `<div class="sgrp" role="group" aria-label="${l}で並べ替え"><b>${l}</b><button type="button" class="sside${pa?' a':''}" data-sk="${k}" data-sd="1" aria-pressed="${pa}">${a}</button><button type="button" class="sside${pb?' a':''}" data-sk="${k}" data-sd="-1" aria-pressed="${pb}">${b}</button></div>`}).join('');
-  root.innerHTML=`<header class="hero${playIntro?' intro-on':''}" id="top"${playIntro?` style="--tin:${IL*3+1.2}s"`:''}>${playIntro?`<div class="intro-epi" aria-hidden="true" style="--out:${IL*3}s"><div class="ep-body">${epiLs.map((l,i)=>`<span class="il" style="--d:${i*3}s">${esc(l)}</span>`).join('<span class="gap"></span>')}</div></div>`:''}<div class="hero-in">
+  root.innerHTML=`<header class="hero${playIntro?' intro-on'+(document.hidden?' intro-paused':''):''}" id="top"${playIntro?` style="--tin:${ITIN}s" data-total="${Math.round(ITIN*1000)}"`:''}>${playIntro?`<div class="intro-epi" aria-hidden="true" style="--out:${IOUT}s"><div class="ep-body">${epiLs.map((l,i)=>`<span class="il" style="--d:${Math.floor(i/2)*1.5}s">${esc(l)}</span>`).join('<span class="gap"></span>')}</div></div>`:''}<div class="hero-in">
     <div class="eyebrow" data-e="eyebrow">${esc(t.eyebrow)}</div>
     <div class="jp-t" data-e="title">${esc(t.title)}</div>
     <h1 data-e="en">${esc(t.en)}</h1>
@@ -1309,6 +1314,7 @@ function renderTop(){
     <div class="works" id="works"></div></section>
   ${SHOW_DIAG_PALETTE?`<section class="dg" id="diag">${diagHTML()}</section>`:''}
   <section class="mylib" id="library"><div class="eyebrow">MY LIBRARY</div><h2>My library</h2><div id="libList">${libHTML()}</div></section>`;
+  if(playIntro&&!document.hidden)startIntro();
   $('works').innerHTML='<ol class="wcol">'+lis.join('')+'</ol>';
   if(!EDIT){const h=$('constelH');h.style.userSelect='none';h.onclick=()=>{const now=Date.now();if(now-SEC_T>1500)SEC_N=0;SEC_T=now;if(++SEC_N>=5){SEC_N=0;SECRET_ARMED=true}}}
   if(EDIT)bindWorkControls();
@@ -1788,7 +1794,7 @@ async function refreshLatest(){
   try{
     const before=dataSig();
     await fetchLatest(6000);
-    if(dataSig()!==before||document.getElementById('reloadBtn')){const y=window.scrollY;render();window.scrollTo(0,y)}
+    if(dataSig()!==before||document.getElementById('reloadBtn')){if(INTRO_STARTED&&!INTRO_DONE){PENDING_RENDER=true}else{const y=window.scrollY;render();window.scrollTo(0,y)}}
   }catch(e){renderLoadError()}
   refBusy=false;
 }
