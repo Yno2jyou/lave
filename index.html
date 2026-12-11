@@ -203,9 +203,13 @@ body.editing .scene [data-s]:focus{background:rgba(255,255,255,.12);outline-colo
 .constel{padding:12vh clamp(24px,8vw,140px) 10vh}
 .constel .eyebrow{font-size:12px;letter-spacing:.35em;color:var(--bronze)}
 .constel h2{font-family:'Noto Serif JP',serif;font-weight:300;font-size:clamp(1.8rem,3.4vw,2.6rem);margin:1rem 0 3.5rem}
-.epi{padding:10vh clamp(24px,8vw,140px) 2vh;text-align:center}
-.epi p{font-family:'Noto Serif JP',serif;font-weight:300;font-size:clamp(.95rem,1.25vw,1.1rem);line-height:2.3;letter-spacing:.06em;color:var(--umber);max-width:34rem;margin:0 auto}
-body.editing .epi [data-e]{min-height:4em}
+.epi{position:relative;text-align:center;padding:14vh clamp(24px,8vw,140px) 8vh;background:radial-gradient(ellipse at 50% 45%,rgba(239,232,218,.75),rgba(253,252,248,0) 70%)}
+.epi::before,.epi::after{content:"";display:block;width:min(260px,60%);height:1px;margin:0 auto;background:linear-gradient(90deg,transparent,var(--bronze),transparent)}
+.epi::before{margin-bottom:4.5vh}
+.epi::after{margin-top:4.5vh}
+.epi p{position:relative;font-family:'Playfair Display','Noto Serif JP',serif;font-weight:400;font-size:clamp(1.15rem,2.1vw,1.7rem);line-height:2.3;letter-spacing:.14em;color:var(--umber);max-width:40rem;margin:0 auto;text-shadow:0 0 18px rgba(253,252,248,.9)}
+.epi p::before{content:"❖";display:block;margin-bottom:2.2rem;font-size:.6em;letter-spacing:0;color:var(--bronze)}
+.epi [data-e]{min-height:4em}
 .works{list-style:none;display:grid;grid-template-columns:1fr 1fr;column-gap:8vw;row-gap:5rem}
 .works li{border-top:1px solid #b8a48e;padding-top:1.8rem}
 .works li.r{margin-top:9rem}
