@@ -9,7 +9,7 @@
 <title>夭折した天使たちへ | To the Angels Gone Too Soon</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Noto+Serif+JP:wght@300;400;600&family=Playfair+Display:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Noto+Serif+JP:wght@300;400;600&family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=Shippori+Mincho:wght@400;500&display=swap" rel="stylesheet">
 <style>
 
 :root{--paper:#FDFCF8;--ink:#1A1A1A;--bronze:#8B5E3C;--umber:#3B2A20;--slate:#5B6470;--ivory:#EFE8DA;--fs:16px}
@@ -649,12 +649,16 @@ html.kbd-lock{scroll-behavior:auto!important}
 /* 隠し作品（閲覧中のみ表示）・管理の章メタ */
 .sec-tag{font-family:'Inter','Noto Serif JP',sans-serif;font-size:10px;letter-spacing:.3em;text-transform:uppercase;color:var(--bronze);margin-bottom:.4rem}
 .cmeta.ed{margin:.2rem 0 .9rem}
-/* 起動時の題句イントロ：背景の上に題句を段階的に出し、消えたあとタイトルが浮かび上がる */
-.intro-epi{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;padding:24px;pointer-events:none;animation:introEpi 5.4s ease both}
-.intro-epi p{margin:0;text-align:center;font-family:'Playfair Display','Noto Serif JP',serif;font-weight:400;font-size:clamp(.85rem,1.4vw,1.05rem);line-height:2.2;letter-spacing:.12em;color:var(--umber);text-shadow:0 0 18px rgba(253,252,248,.9);animation:introReveal 2.6s .3s ease both}
-@keyframes introEpi{0%{opacity:0}12%{opacity:1}80%{opacity:1}100%{opacity:0}}
-@keyframes introReveal{from{clip-path:inset(0 0 100% 0);transform:translateY(8px)}to{clip-path:inset(0 0 0 0);transform:none}}
-.intro-on .hero-in>*{animation:rise 1.8s cubic-bezier(.2,.7,.2,1) 5.4s both}
+/* 起動時の題句イントロ：一行ずつ3秒間隔で表示（行間に空行）→ 題句が消え → タイトルが浮かび上がる */
+.intro-epi{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;padding:24px;pointer-events:none;animation:introOut 1.2s ease var(--out) both}
+@keyframes introOut{from{opacity:1}to{opacity:0}}
+.ep-body{display:flex;flex-direction:column;align-items:center}
+.il{display:block;white-space:nowrap;opacity:0;animation:ilIn 2.2s cubic-bezier(.2,.7,.2,1) var(--d) forwards}
+.gap{display:block;height:2.2em}
+@keyframes ilIn{from{opacity:0;transform:translateY(28px);filter:blur(6px)}to{opacity:1;transform:none;filter:blur(0)}}
+.intro-epi .il,.epi p{font-family:'Shippori Mincho','Noto Serif JP',serif;font-weight:500;font-size:min(2.4vw,1.9rem);line-height:2.2;letter-spacing:.08em;color:var(--umber);text-shadow:0 0 18px rgba(253,252,248,.9);margin:0}
+.epi p{white-space:nowrap;text-align:center}
+.intro-on .hero-in>*{animation:rise 1.8s cubic-bezier(.2,.7,.2,1) var(--tin) both}
 @media(prefers-reduced-motion:reduce){.intro-epi{display:none}.intro-on .hero-in>*{animation:none!important}}
 </style>
 <!-- favicon（各機種対応）。ファイルはサイトのルート直下に置く -->
@@ -1286,6 +1290,7 @@ addEventListener('scroll',()=>{if(selBtn)hideSel()},{passive:true});
 function renderTop(){
   const t=topD();root=$('root');
   const playIntro=!EDIT&&!INTRO_PLAYED&&!!t.epigraph;if(playIntro)INTRO_PLAYED=true;
+  const epiLs=String(t.epigraph||'').split('\n').filter(l=>l.trim());const IL=epiLs.length;
   const all=DATA.stories.filter(isVisible);
   const vis=sortedVis(all);
   const lis=vis.map((s0,k)=>{const s=storyOf(s0);let info;try{info=wStats(s0)}catch(e){info={n:0,chars:0,min:0}}const m=OV.meta[s0.id]||{};const A=EDIT?'div':'a';const H=EDIT?'':` href="#${s0.id}"`;
@@ -1293,12 +1298,12 @@ function renderTop(){
     return `<li style="order:${k}" class="${k%2?'r':''}${m.hidden&&EDIT?' hid':''}" data-w-id="${s0.id}"><span class="wm-no" aria-hidden="true">${ROMAN[k]||''}</span><${A}${H}><span class="no">${k+1}</span><div>${SECRET_OPEN&&!EDIT&&m.secret&&!m.hidden?'<div class="sec-tag">隠し作品</div>':''}<h3><span data-w="title">${nl(s.title)}</span></h3><div class="sub" data-w="en">${esc(s.en)}</div><p data-w="summary">${esc(s.summary)}</p><div class="tag" data-w="tag">${esc(s.tag)}</div>${info.chars?`<div class="wmeta">全${info.n}章 ／ 約${info.chars.toLocaleString('ja-JP')}字 ／ 読了 約${info.min}分</div>`:''}</div></${A}>${ctl}</li>`;
   });
   const sortBtns=SORTS.map(([k,l,a,b])=>{const on=TSORT&&TSORT.key===k;const pa=!!(on&&TSORT.dir>0),pb=!!(on&&TSORT.dir<0);return `<div class="sgrp" role="group" aria-label="${l}で並べ替え"><b>${l}</b><button type="button" class="sside${pa?' a':''}" data-sk="${k}" data-sd="1" aria-pressed="${pa}">${a}</button><button type="button" class="sside${pb?' a':''}" data-sk="${k}" data-sd="-1" aria-pressed="${pb}">${b}</button></div>`}).join('');
-  root.innerHTML=`<header class="hero${playIntro?' intro-on':''}" id="top">${playIntro?`<div class="intro-epi" aria-hidden="true"><p>${nl(t.epigraph)}</p></div>`:''}<div class="hero-in">
+  root.innerHTML=`<header class="hero${playIntro?' intro-on':''}" id="top"${playIntro?` style="--tin:${IL*3+1.2}s"`:''}>${playIntro?`<div class="intro-epi" aria-hidden="true" style="--out:${IL*3}s"><div class="ep-body">${epiLs.map((l,i)=>`<span class="il" style="--d:${i*3}s">${esc(l)}</span>`).join('<span class="gap"></span>')}</div></div>`:''}<div class="hero-in">
     <div class="eyebrow" data-e="eyebrow">${esc(t.eyebrow)}</div>
     <div class="jp-t" data-e="title">${esc(t.title)}</div>
     <h1 data-e="en">${esc(t.en)}</h1>
     <button class="enter" type="button" id="enterBtn">ENTER THE ARCHIVE</button></div></header>
-  ${(t.epigraph||EDIT)?`<section class="epi" id="epigraph"><p data-e="epigraph">${nl(t.epigraph||'')}</p></section>`:''}
+  ${EDIT?`<section class="epi" id="epigraph"><p data-e="epigraph">${nl(t.epigraph||'')}</p></section>`:''}
   <section class="constel" id="gallery"><div class="eyebrow">THE CONSTELLATION</div><h2 id="constelH">収録作品</h2>
     <div class="sortbar" role="group" aria-label="並べ替え">${sortBtns}</div>
     <div class="works" id="works"></div></section>
