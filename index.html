@@ -203,6 +203,9 @@ body.editing .scene [data-s]:focus{background:rgba(255,255,255,.12);outline-colo
 .constel{padding:12vh clamp(24px,8vw,140px) 10vh}
 .constel .eyebrow{font-size:12px;letter-spacing:.35em;color:var(--bronze)}
 .constel h2{font-family:'Noto Serif JP',serif;font-weight:300;font-size:clamp(1.8rem,3.4vw,2.6rem);margin:1rem 0 3.5rem}
+.epi{padding:10vh clamp(24px,8vw,140px) 2vh;text-align:center}
+.epi p{font-family:'Noto Serif JP',serif;font-weight:300;font-size:clamp(.95rem,1.25vw,1.1rem);line-height:2.3;letter-spacing:.06em;color:var(--umber);max-width:34rem;margin:0 auto}
+body.editing .epi [data-e]{min-height:4em}
 .works{list-style:none;display:grid;grid-template-columns:1fr 1fr;column-gap:8vw;row-gap:5rem}
 .works li{border-top:1px solid #b8a48e;padding-top:1.8rem}
 .works li.r{margin-top:9rem}
@@ -887,7 +890,8 @@ let WLEG=new Set();     /* 旧形式（site/text 内）にだけ本文がある�
 let HBASE={};           /* 取得時点の公開状態（変更があった作品だけ works 側へ反映する） */
 const normChs=chs=>JSON.stringify((chs||[]).map((c,i)=>({t:c.title||'',p:(c.paragraphs||[]).map(x=>String(x).trim()).filter(Boolean),n:(c.n&&c.n!==ROMAN[i])?c.n:''})));
 const sid=()=>(location.hash.match(/^#(s[0-9a-z]+)$/i)||[])[1];
-function topD(){const e=OV.top.eyebrow;return{eyebrow:(e&&!/SYNAPTIC/.test(e))?e:'Y2 ARCHIVE — A COLLECTION',title:OV.top.title||'夭折した天使たちへ',en:OV.top.en||'To the Angels Gone Too Soon.',abstract:OV.top.abstract||'名前も顔も知らない誰かを思う、短編と長編の閲覧アーカイブ。'}}
+const EPI_DEF='「天使たちは若くして死んだ」\n　と神は告げた。\n「なら、死んだ天使たちは何処へ行くのだろう」\n　迷える魂たちは尋ねた。\n「そんなの知らねえさ」\n　天国のペンキ塗りは言った。\n「俺にできるのは、ただ天国の壁をいつまでも白くしておくことだけだ」';
+function topD(){const e=OV.top.eyebrow;return{eyebrow:(e&&!/SYNAPTIC/.test(e))?e:'Y2 ARCHIVE — A COLLECTION',title:OV.top.title||'夭折した天使たちへ',en:OV.top.en||'To the Angels Gone Too Soon.',abstract:OV.top.abstract||'名前も顔も知らない誰かを思う、短編と長編の閲覧アーカイブ。',epigraph:OV.top.epigraph!=null?OV.top.epigraph:EPI_DEF}}
 const metaOf=s0=>({...s0,...(OV.meta[s0.id]||{})});
 const storyOf=s0=>{const m=metaOf(s0);const o=OV.stories[s0.id];return o&&o.chapters?{...m,chapters:o.chapters}:m};
 function htmlToText(h){const d=document.createElement('div');d.innerHTML=h.replace(/<br\s*\/?>/gi,'\n');return d.textContent}
@@ -1281,6 +1285,7 @@ function renderTop(){
     <div class="jp-t" data-e="title">${esc(t.title)}</div>
     <h1 data-e="en">${esc(t.en)}</h1>
     <button class="enter" type="button" id="enterBtn">ENTER THE ARCHIVE</button></div></header>
+  ${(t.epigraph||EDIT)?`<section class="epi" id="epigraph"><p data-e="epigraph">${nl(t.epigraph||'')}</p></section>`:''}
   <section class="constel" id="gallery"><div class="eyebrow">THE CONSTELLATION</div><h2 id="constelH">収録作品</h2>
     <div class="sortbar" role="group" aria-label="並べ替え">${sortBtns}</div>
     <div class="works" id="works"></div></section>
@@ -1487,7 +1492,7 @@ function collect(){
     OV.meta[id]=m;
   }else{
     OV.top={eyebrow:document.querySelector('[data-e="eyebrow"]').textContent.trim(),title:document.querySelector('[data-e="title"]').textContent.trim(),
-      en:document.querySelector('[data-e="en"]').textContent.trim()};
+      en:document.querySelector('[data-e="en"]').textContent.trim(),epigraph:(()=>{const x=document.querySelector('[data-e="epigraph"]');return x?readTxt(x):(OV.top&&OV.top.epigraph!=null?OV.top.epigraph:'')})()};
     document.querySelectorAll('[data-w-id]').forEach(li=>{const id=li.dataset.wId;const m={...(OV.meta[id]||{})};
       li.querySelectorAll('[data-w]').forEach(el=>m[el.dataset.w]=el.dataset.w==='title'?readTxt(el):el.textContent.trim());OV.meta[id]=m});
   }
