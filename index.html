@@ -6,7 +6,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no">
-<title>夭折した天使たちへ | To the Angels Gone Too Soon</title>
+<title>拝啓、夭折した天使たちへ | To the Angels Gone Too Soon</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Noto+Serif+JP:wght@300;400;600&family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=Shippori+Mincho:wght@400;500&display=swap" rel="stylesheet">
@@ -911,7 +911,7 @@ const normChs=chs=>JSON.stringify((chs||[]).map((c,i)=>({t:c.title||'',p:(c.para
 const sid=()=>(location.hash.match(/^#(s[0-9a-z]+)$/i)||[])[1];
 const EPI_DEF='「天使たちは若くして死んだ」\n　と神は告げた。\n「なら、死んだ天使たちは何処へ行くのだろう」\n　迷える魂たちは尋ねた。\n「そんなの知らねえさ」\n　天国のペンキ塗りは言った。\n「俺にできるのは、ただ天国の壁をいつまでも白くしておくことだけだ」';
 let INTRO_STARTED=false,INTRO_DONE=false,INTRO_T=null,PENDING_RENDER=false;
-function topD(){const e=OV.top.eyebrow;return{eyebrow:(e&&!/SYNAPTIC/.test(e))?e:'Y2 ARCHIVE — A COLLECTION',title:OV.top.title||'夭折した天使たちへ',en:OV.top.en||'To the Angels Gone Too Soon.',abstract:OV.top.abstract||'名前も顔も知らない誰かを思う、短編と長編の閲覧アーカイブ。',epigraph:OV.top.epigraph!=null?OV.top.epigraph:EPI_DEF}}
+function topD(){const e=OV.top.eyebrow;return{eyebrow:(e&&!/SYNAPTIC/.test(e))?e:'Y2 ARCHIVE — A COLLECTION',title:OV.top.title||'拝啓、夭折した天使たちへ',en:OV.top.en||'To the Angels Gone Too Soon.',abstract:OV.top.abstract||'名前も顔も知らない誰かを思う、短編と長編の閲覧アーカイブ。',epigraph:OV.top.epigraph!=null?OV.top.epigraph:EPI_DEF}}
 const metaOf=s0=>({...s0,...(OV.meta[s0.id]||{})});
 const storyOf=s0=>{const m=metaOf(s0);const o=OV.stories[s0.id];return o&&o.chapters?{...m,chapters:o.chapters}:m};
 function htmlToText(h){const d=document.createElement('div');d.innerHTML=h.replace(/<br\s*\/?>/gi,'\n');return d.textContent}
