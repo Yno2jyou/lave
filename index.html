@@ -111,7 +111,7 @@ footer span,footer a{display:block;min-width:0;white-space:normal}
  .prose .chap h2{font-size:1.3rem;margin-bottom:1.4rem}
  .chap .no{font-size:.9rem}
  .portal h1{font-size:clamp(2.4rem,11vw,3.4rem)}
- .portal h1 em{font-size:1.45rem;margin-bottom:.9rem}
+ .portal h1 em{font-size:min(1.45rem,calc((100vw - 56px) / 13.8));letter-spacing:.15em;white-space:nowrap;margin-bottom:.9rem}
  .portal .eyebrow{font-size:9px;letter-spacing:.3em;padding-bottom:1.2rem}
  .portal .abs{font-size:.88rem;line-height:2}
  .ctl{top:10px;right:10px;gap:6px}
@@ -1301,7 +1301,7 @@ function renderTop(){
   const NAV_T=((performance.getEntriesByType&&performance.getEntriesByType('navigation')[0])||{}).type;
   const playIntro=!EDIT&&!INTRO_STARTED&&!!t.epigraph&&NAV_T!=='back_forward';if(playIntro)INTRO_STARTED=true;
   const epiLs=String(t.epigraph||'').split('\n').filter(l=>l.trim());const IL=epiLs.length;
-  const IOUT=Math.max(0,(Math.ceil(IL/2)-1)*1.5)+2.2+4,ITIN=IOUT+1.2;
+  const IOUT=Math.max(0,(Math.ceil(IL/2)-1)*1.5)+2.2+2,ITIN=IOUT+1.2;
   const all=DATA.stories.filter(isVisible);
   const vis=sortedVis(all);
   const lis=vis.map((s0,k)=>{const s=storyOf(s0);let info;try{info=wStats(s0)}catch(e){info={n:0,chars:0,min:0}}const m=OV.meta[s0.id]||{};const A=EDIT?'div':'a';const H=EDIT?'':` href="#${s0.id}"`;
