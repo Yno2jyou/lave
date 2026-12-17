@@ -986,7 +986,7 @@ function openChapters(){
     const h=sec.querySelector('h2'),inp=sec.querySelector('input.ct');
     const p=(sec.querySelector('p')||{textContent:''}).textContent.trim();
     const title=((h?h.textContent:(inp?inp.value:''))||'').trim()||(p.slice(0,24)+(p.length>24?'…':''));
-    return `<li><button type="button" data-i="${i}"><span class="cp-no">${ROMAN[i]}</span><span class="cp-t">${esc(title)}</span>${sec.dataset.cc?`<span class="cp-m">${chapMetaText(+sec.dataset.cc)}</span>`:''}</button></li>`;
+    return `<li><button type="button" data-i="${i}"><span class="cp-no">${ROMAN[i]}</span><span class="cp-t">${esc(title)}</span></button></li>`;
   }).join('');
   if(!EDIT)$('cpList').querySelectorAll('.cp-t').forEach(phraseEl);
   $('cpList').querySelectorAll('button').forEach(b=>b.onclick=()=>{
