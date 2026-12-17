@@ -1295,6 +1295,8 @@ addEventListener('scroll',()=>{if(selBtn)hideSel()},{passive:true});
 function startIntro(){const h=document.querySelector('.hero.intro-on.intro-paused');if(!h)return;h.classList.remove('intro-paused');clearTimeout(INTRO_T);INTRO_T=setTimeout(endIntro,+h.dataset.total||0)}
 function endIntro(){INTRO_DONE=true;if(PENDING_RENDER){PENDING_RENDER=false;render()}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)startIntro()});
+/* 読者が操作したときはイントロを終了扱いにして、すぐ再描画できるようにする */
+function skipIntro(){INTRO_DONE=true;PENDING_RENDER=false;clearTimeout(INTRO_T)}
 function renderTop(){
   if(!EDIT&&!STORY&&INTRO_STARTED&&!INTRO_DONE&&document.querySelector('#root .hero.intro-on'))return;
   const t=topD();root=$('root');
@@ -1324,10 +1326,10 @@ function renderTop(){
   $('works').innerHTML='<ol class="wcol">'+lis.join('')+'</ol>';
   if(!EDIT){const h=$('constelH');h.style.userSelect='none';h.onclick=()=>{const now=Date.now();if(now-SEC_T>1500)SEC_N=0;SEC_T=now;if(++SEC_N>=5){SEC_N=0;SECRET_ARMED=true}}}
   if(EDIT)bindWorkControls();
-  $('enterBtn').onclick=()=>{if(SECRET_ARMED&&!SECRET_OPEN){SECRET_ARMED=false;SECRET_OPEN=true;keepScrollY=window.scrollY;render()}requestAnimationFrame(()=>$('gallery').scrollIntoView())};
-  root.querySelectorAll('.sside[data-sk]').forEach(b=>b.onclick=()=>{const k=b.dataset.sk,d=+b.dataset.sd;TSORT=(TSORT&&TSORT.key===k&&TSORT.dir===d)?null:{key:k,dir:d};keepScrollY=window.scrollY;render();if(TSORT)ensureStats().then(ch=>{if(ch&&TSORT&&!STORY){keepScrollY=window.scrollY;render()}})});
+  $('enterBtn').onclick=()=>{if(SECRET_ARMED&&!SECRET_OPEN){SECRET_ARMED=false;SECRET_OPEN=true;skipIntro();keepScrollY=window.scrollY;render()}requestAnimationFrame(()=>$('gallery').scrollIntoView())};
+  root.querySelectorAll('.sside[data-sk]').forEach(b=>b.onclick=()=>{skipIntro();const k=b.dataset.sk,d=+b.dataset.sd;TSORT=(TSORT&&TSORT.key===k&&TSORT.dir===d)?null:{key:k,dir:d};keepScrollY=window.scrollY;render();if(TSORT)ensureStats().then(ch=>{if(ch&&TSORT&&!STORY){keepScrollY=window.scrollY;render()}})});
   const dgo=$('diagGo');if(dgo)dgo.onclick=diagnose;
-  const rr=()=>{keepScrollY=window.scrollY;render()};
+  const rr=()=>{skipIntro();keepScrollY=window.scrollY;render()};
   root.querySelectorAll('.lib-del').forEach(b=>b.onclick=()=>{if(!confirm('この記録を削除しますか？'))return;libSave(libLoad().filter(r=>r.id!==b.dataset.lid));rr()});
   root.querySelectorAll('.lib-up').forEach(b=>b.onclick=()=>{libMove(b.dataset.lid,-1);rr()});
   root.querySelectorAll('.lib-dn').forEach(b=>b.onclick=()=>{libMove(b.dataset.lid,1);rr()});
